@@ -1,0 +1,288 @@
+import * as Lightbox from "@ramka/react/lightbox";
+import { useRef, type ReactNode } from "react";
+import "./design-gallery.css";
+
+export interface GalleryWork {
+  id: string;
+  title: string;
+  href: string;
+  description: string;
+  descriptionLink?: { text: string; href: string };
+  video?: { webm: string; mp4: string };
+  image: { src: string; srcset: string; width: number; height: number };
+}
+
+const thumbSizes = "(max-width: 640px) 100vw, 344px";
+
+function prefersReducedMotion() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function Description({ work }: { work: GalleryWork }) {
+  const link = work.descriptionLink;
+  const index = link ? work.description.indexOf(link.text) : -1;
+  if (!link || index === -1) return <>{work.description}</>;
+  return (
+    <>
+      {work.description.slice(0, index)}
+      <a href={link.href} target="_blank" rel="noopener noreferrer">
+        {link.text}
+      </a>
+      {work.description.slice(index + link.text.length)}
+    </>
+  );
+}
+
+function Caption({ work }: { work: GalleryWork }): ReactNode {
+  return (
+    <>
+      <a
+        className="design-lightbox-title"
+        href={work.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {work.title}
+      </a>
+      <span className="design-lightbox-description">
+        <Description work={work} />
+      </span>
+    </>
+  );
+}
+
+function VideoSources({ video }: { video: NonNullable<GalleryWork["video"]> }) {
+  return (
+    <>
+      <source src={video.webm} type="video/webm" />
+      <source src={video.mp4} type="video/mp4" />
+    </>
+  );
+}
+
+function autoplayWhenVisible(video: HTMLVideoElement | null) {
+  if (!video || prefersReducedMotion()) return;
+  const markPlaying = () => (video.dataset.playing = "");
+  video.addEventListener("playing", markPlaying);
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) video.play().catch(() => {});
+    else video.pause();
+  });
+  observer.observe(video);
+  return () => {
+    observer.disconnect();
+    video.removeEventListener("playing", markPlaying);
+  };
+}
+
+function fadeInWhenLoaded(image: HTMLImageElement | null) {
+  if (!image || (image.complete && image.naturalWidth > 0)) return;
+  image.dataset.loading = "";
+  const reveal = () => delete image.dataset.loading;
+  image.addEventListener("load", reveal, { once: true });
+  return () => image.removeEventListener("load", reveal);
+}
+
+function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      video.removeEventListener("seeked", done);
+      resolve();
+    };
+    const timer = setTimeout(done, timeout);
+    video.addEventListener("seeked", done);
+    video.currentTime = time;
+  });
+}
+
+export default function DesignGallery({ works }: { works: GalleryWork[] }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const activeId = useRef(works[0]?.id);
+
+  const gridVideo = (id: string | undefined) =>
+    gridRef.current?.querySelector<HTMLVideoElement>(
+      `[data-work="${id}"] video`,
+    ) ?? null;
+
+  const lightboxVideos = () =>
+    document.querySelectorAll<HTMLVideoElement>(
+      "[data-ramka-content] [data-ramka-item] video",
+    );
+
+  const playActiveLightboxVideo = () => {
+    lightboxVideos().forEach((video) => {
+      const active = video
+        .closest("[data-ramka-item]")
+        ?.hasAttribute("data-active");
+      if (active && !prefersReducedMotion()) video.play().catch(() => {});
+      else video.pause();
+    });
+  };
+
+  return (
+    <Lightbox.Root
+      loop
+      viewTransition="spring"
+      morphTo="active"
+      scrollTriggerIntoView={[
+        { type: "onOpenComplete", behavior: "instant", block: "nearest" },
+        { type: "onClose", behavior: "instant", block: "nearest" },
+      ]}
+      onValueChange={(id) => {
+        activeId.current = id;
+        requestAnimationFrame(playActiveLightboxVideo);
+      }}
+      onBeforeOpen={async ({ destination }) => {
+        const target = destination?.querySelector("video");
+        const source = gridVideo(activeId.current);
+        if (!target || !source) return;
+        await whenSeeked(target, source.currentTime, 400);
+      }}
+      onOpenChangeComplete={(open) => {
+        if (open) playActiveLightboxVideo();
+      }}
+      onBeforeClose={({ destination }) => {
+        lightboxVideos().forEach((video) => video.pause());
+        const target = destination?.querySelector("video");
+        const source = gridVideo(activeId.current);
+        if (target && source) source.currentTime = target.currentTime;
+      }}
+    >
+      <div className="design-grid" ref={gridRef}>
+        {works.map((work) => (
+          <article className="design-card" key={work.id} data-work={work.id}>
+            <Lightbox.Trigger
+              itemId={work.id}
+              className="design-media"
+              aria-label={`Open ${work.title}`}
+              crossfade={work.video ? "close" : undefined}
+              onClick={() => (activeId.current = work.id)}
+            >
+              {({ imageRef }) => (
+                <>
+                  <img
+                    ref={(image) => {
+                      imageRef(image);
+                      return fadeInWhenLoaded(image);
+                    }}
+                    src={work.image.src}
+                    srcSet={work.image.srcset}
+                    sizes={thumbSizes}
+                    width={work.image.width}
+                    height={work.image.height}
+                    alt={work.description}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                  />
+                  {work.video && (
+                    <video
+                      ref={autoplayWhenVisible}
+                      muted
+                      loop
+                      playsInline
+                      preload="none"
+                      aria-hidden="true"
+                    >
+                      <VideoSources video={work.video} />
+                    </video>
+                  )}
+                </>
+              )}
+            </Lightbox.Trigger>
+            <h3>
+              <a href={work.href} target="_blank" rel="noopener noreferrer">
+                {work.title}
+              </a>
+            </h3>
+          </article>
+        ))}
+      </div>
+
+      <Lightbox.Portal className="design-lightbox">
+        <Lightbox.Backdrop className="design-lightbox-backdrop" />
+        <Lightbox.Content
+          className="design-lightbox-content"
+          aria-label="Design work"
+        >
+          <Lightbox.Slides
+            className="design-lightbox-slides"
+            aria-label="Design work"
+            aria-roledescription="carousel"
+            preload={1}
+          >
+            {works.map((work, index) => (
+              <Lightbox.Slide className="design-lightbox-slide" key={work.id}>
+                <Lightbox.Item
+                  index={index}
+                  itemId={work.id}
+                  caption={<Caption work={work} />}
+                  aria-roledescription="slide"
+                  aria-label={`${index + 1} of ${works.length}`}
+                >
+                  <Lightbox.Zoom>
+                    <Lightbox.Media
+                      className="design-lightbox-media"
+                      width={work.image.width}
+                      height={work.image.height}
+                    >
+                      {work.video ? (
+                        <video
+                          muted
+                          loop
+                          playsInline
+                          preload="auto"
+                          poster={work.image.src}
+                          width={work.image.width}
+                          height={work.image.height}
+                          aria-label={work.description}
+                        >
+                          <VideoSources video={work.video} />
+                        </video>
+                      ) : (
+                        <img
+                          src={work.image.src}
+                          srcSet={work.image.srcset}
+                          sizes="100vw"
+                          width={work.image.width}
+                          height={work.image.height}
+                          alt={work.description}
+                          draggable={false}
+                        />
+                      )}
+                    </Lightbox.Media>
+                  </Lightbox.Zoom>
+                </Lightbox.Item>
+              </Lightbox.Slide>
+            ))}
+          </Lightbox.Slides>
+
+          <div className="design-lightbox-top design-lightbox-chrome">
+            <Lightbox.Counter className="design-lightbox-counter">
+              {({ current, total }) => `${current} / ${total}`}
+            </Lightbox.Counter>
+            <Lightbox.Close className="design-lightbox-button">
+              [Close]
+            </Lightbox.Close>
+          </div>
+          <Lightbox.Previous
+            className="design-lightbox-button design-lightbox-nav design-lightbox-chrome"
+            aria-label="Previous"
+          >
+            [←]
+          </Lightbox.Previous>
+          <Lightbox.Next
+            className="design-lightbox-button design-lightbox-nav design-lightbox-chrome"
+            aria-label="Next"
+          >
+            [→]
+          </Lightbox.Next>
+          <div className="design-lightbox-bottom design-lightbox-chrome">
+            <Lightbox.Caption className="design-lightbox-caption" />
+          </div>
+        </Lightbox.Content>
+      </Lightbox.Portal>
+    </Lightbox.Root>
+  );
+}
