@@ -51,22 +51,42 @@ function Caption({ work }: { work: GalleryWork }): ReactNode {
   );
 }
 
-function VideoSources({ video }: { video: NonNullable<GalleryWork["video"]> }) {
-  return (
-    <>
-      <source src={video.webm} type="video/webm" />
-      <source src={video.mp4} type="video/mp4" />
-    </>
-  );
+type WorkVideo = NonNullable<GalleryWork["video"]>;
+
+const seekableSources = new Map<string, Promise<string>>();
+
+function seekableSource(video: WorkVideo) {
+  const probe = document.createElement("video");
+  const src = probe.canPlayType("video/webm") ? video.webm : video.mp4;
+  let url = seekableSources.get(src);
+  if (!url) {
+    url = fetch(src)
+      .then((response) => (response.ok ? response.blob() : Promise.reject()))
+      .then((blob) => URL.createObjectURL(blob))
+      .catch(() => src);
+    seekableSources.set(src, url);
+  }
+  return url;
 }
 
-function autoplayWhenVisible(video: HTMLVideoElement | null) {
+async function loadSeekableSource(element: HTMLVideoElement, video: WorkVideo) {
+  const url = await seekableSource(video);
+  if (!element.getAttribute("src")) element.src = url;
+}
+
+function autoplayWhenVisible(
+  video: HTMLVideoElement | null,
+  source: WorkVideo,
+) {
   if (!video || prefersReducedMotion()) return;
   const markPlaying = () => (video.dataset.playing = "");
   video.addEventListener("playing", markPlaying);
   const observer = new IntersectionObserver(([entry]) => {
-    if (entry?.isIntersecting) video.play().catch(() => {});
-    else video.pause();
+    if (entry?.isIntersecting) {
+      loadSeekableSource(video, source)
+        .then(() => video.play())
+        .catch(() => {});
+    } else video.pause();
   });
   observer.observe(video);
   return () => {
@@ -211,15 +231,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                   />
                   {work.video && (
                     <video
-                      ref={autoplayWhenVisible}
+                      ref={(element) =>
+                        autoplayWhenVisible(element, work.video!)
+                      }
                       muted
                       loop
                       playsInline
-                      preload="none"
                       aria-hidden="true"
-                    >
-                      <VideoSources video={work.video} />
-                    </video>
+                    />
                   )}
                 </>
               )}
@@ -262,17 +281,18 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                     >
                       {work.video ? (
                         <video
+                          ref={(element) => {
+                            if (element)
+                              loadSeekableSource(element, work.video!);
+                          }}
                           muted
                           loop
                           playsInline
-                          preload="auto"
                           poster={work.image.src}
                           width={work.image.width}
                           height={work.image.height}
                           aria-label={work.description}
-                        >
-                          <VideoSources video={work.video} />
-                        </video>
+                        />
                       ) : (
                         <img
                           src={work.image.src}
