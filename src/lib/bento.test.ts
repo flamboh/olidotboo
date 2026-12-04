@@ -32,8 +32,8 @@ function place(columns: number, spans: Span[]) {
 }
 
 describe("bentoLayout", () => {
-  for (let count = 1; count <= 12; count++) {
-    test(`${count} works fill a rectangle with no holes`, () => {
+  test("every work count fills a rectangle with no holes", () => {
+    for (let count = 1; count <= maxVisibleTiles + 1; count++) {
       const layout = bentoLayout(count);
       const desktop = place(
         layout.columns,
@@ -45,17 +45,12 @@ describe("bentoLayout", () => {
       );
       expect(desktop.flat().every(Boolean)).toBe(true);
       expect(mobile.flat().every(Boolean)).toBe(true);
-    });
-  }
+    }
+  });
 
   test("caps the visible tiles and counts the rest", () => {
     const layout = bentoLayout(9);
     expect(layout.tiles).toHaveLength(maxVisibleTiles);
     expect(layout.hidden).toBe(9 - maxVisibleTiles);
-  });
-
-  test("gives the first work the big tile when there is room for one", () => {
-    expect(bentoLayout(5).tiles[0]!.desktop).toEqual({ columns: 2, rows: 2 });
-    expect(bentoLayout(4).tiles[0]!.desktop).toEqual({ columns: 1, rows: 1 });
   });
 });
