@@ -83,6 +83,20 @@ function fadeInWhenLoaded(image: HTMLImageElement | null) {
   return () => image.removeEventListener("load", reveal);
 }
 
+function hasMetadata(video: HTMLVideoElement) {
+  return video.readyState >= HTMLMediaElement.HAVE_METADATA;
+}
+
+function seekWhenReady(video: HTMLVideoElement, time: number) {
+  if (hasMetadata(video)) {
+    video.currentTime = time;
+    return;
+  }
+  video.addEventListener("loadedmetadata", () => (video.currentTime = time), {
+    once: true,
+  });
+}
+
 function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
   return new Promise<void>((resolve) => {
     const done = () => {
@@ -92,7 +106,7 @@ function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
     };
     const timer = setTimeout(done, timeout);
     video.addEventListener("seeked", done);
-    video.currentTime = time;
+    seekWhenReady(video, time);
   });
 }
 
@@ -154,7 +168,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         if (!open) return;
         const target = activeLightboxVideo();
         if (target && pendingSeek.current !== null) {
-          target.currentTime = pendingSeek.current;
+          seekWhenReady(target, pendingSeek.current);
         }
         pendingSeek.current = null;
         playActiveLightboxVideo();
@@ -163,7 +177,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         lightboxVideos().forEach((video) => video.pause());
         const target = destination?.querySelector("video");
         const source = gridVideo(activeId.current);
-        if (target && source) source.currentTime = target.currentTime;
+        if (target && source && hasMetadata(target)) {
+          source.currentTime = target.currentTime;
+        }
       }}
     >
       <div className="design-grid" ref={gridRef}>
