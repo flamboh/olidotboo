@@ -33,7 +33,7 @@
   outline-color: var(--accent);
 }
 
-.design-grid[data-focus-return] .design-media:focus-visible:not(:hover) {
+.design-grid[data-focus-return] .design-tile:focus-visible:not(:hover) {
   outline-color: transparent;
 }
 
@@ -126,6 +126,15 @@
 .design-tile:focus-visible .design-tile-label {
   opacity: 1;
   translate: 0 0;
+}
+
+@media (hover: hover) {
+  .design-grid[data-focus-return]
+    .design-tile:focus-visible:not(:hover)
+    .design-tile-label {
+    opacity: 0;
+    translate: 0 0.25rem;
+  }
 }
 
 @media (hover: none) {
