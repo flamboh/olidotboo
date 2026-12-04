@@ -51,6 +51,24 @@ function Caption({ work }: { work: GalleryWork }): ReactNode {
   );
 }
 
+function Chevron({ path }: { path: string }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 type WorkVideo = NonNullable<GalleryWork["video"]>;
 
 const seekableSources = new Map<string, Promise<string>>();
@@ -323,13 +341,13 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             className="design-lightbox-button design-lightbox-nav design-lightbox-chrome"
             aria-label="Previous"
           >
-            [←]
+            <Chevron path="M15 5l-7 7 7 7" />
           </Lightbox.Previous>
           <Lightbox.Next
             className="design-lightbox-button design-lightbox-nav design-lightbox-chrome"
             aria-label="Next"
           >
-            [→]
+            <Chevron path="M9 5l7 7-7 7" />
           </Lightbox.Next>
           <div className="design-lightbox-bottom design-lightbox-chrome">
             <Lightbox.Caption className="design-lightbox-caption" />
