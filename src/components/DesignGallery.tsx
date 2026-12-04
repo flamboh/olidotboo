@@ -135,6 +135,19 @@ function seekWhenReady(video: HTMLVideoElement, time: number) {
   });
 }
 
+function hideReturnedFocusRing(grid: HTMLElement | null) {
+  if (!grid) return;
+  grid.dataset.focusReturn = "";
+  const reveal = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.key !== "Tab") return;
+    delete grid.dataset.focusReturn;
+    document.removeEventListener("keydown", reveal, true);
+    grid.removeEventListener("focusout", reveal);
+  };
+  document.addEventListener("keydown", reveal, true);
+  grid.addEventListener("focusout", reveal);
+}
+
 function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
   return new Promise<void>((resolve) => {
     const done = () => {
@@ -212,6 +225,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         playActiveLightboxVideo();
       }}
       onBeforeClose={({ destination }) => {
+        hideReturnedFocusRing(gridRef.current);
         lightboxVideos().forEach((video) => video.pause());
         const target = destination?.querySelector("video");
         const source = gridVideo(activeId.current);

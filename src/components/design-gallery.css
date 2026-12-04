@@ -34,6 +34,10 @@
   outline-color: var(--accent);
 }
 
+.design-grid[data-focus-return] .design-media:focus-visible:not(:hover) {
+  outline-color: transparent;
+}
+
 @media (hover: none) {
   .design-media:hover {
     outline-color: transparent;
