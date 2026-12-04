@@ -305,3 +305,22 @@
 .design-lightbox-description a {
   color: inherit;
 }
+
+@media (max-height: 500px) {
+  .design-lightbox-content {
+    --inset-top: calc(2.75rem + env(safe-area-inset-top, 0px));
+    --inset-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .design-lightbox-top {
+    padding-top: calc(0.625rem + env(safe-area-inset-top, 0px));
+  }
+
+  .design-lightbox-bottom {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .design-lightbox-description {
+    display: none;
+  }
+}

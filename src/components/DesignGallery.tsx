@@ -99,6 +99,7 @@ function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
 export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const activeId = useRef(works[0]?.id);
+  const pendingSeek = useRef<number | null>(null);
 
   const gridVideo = (id: string | undefined) =>
     gridRef.current?.querySelector<HTMLVideoElement>(
@@ -109,6 +110,16 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     document.querySelectorAll<HTMLVideoElement>(
       "[data-ramka-content] [data-ramka-item] video",
     );
+
+  const activeLightboxVideo = () =>
+    document.querySelector<HTMLVideoElement>(
+      "[data-ramka-content] [data-ramka-item][data-active] video",
+    );
+
+  const openWork = (id: string) => {
+    activeId.current = id;
+    pendingSeek.current = gridVideo(id)?.currentTime ?? null;
+  };
 
   const playActiveLightboxVideo = () => {
     lightboxVideos().forEach((video) => {
@@ -135,12 +146,18 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       }}
       onBeforeOpen={async ({ destination }) => {
         const target = destination?.querySelector("video");
-        const source = gridVideo(activeId.current);
-        if (!target || !source) return;
-        await whenSeeked(target, source.currentTime, 400);
+        const time = pendingSeek.current;
+        pendingSeek.current = null;
+        if (target && time !== null) await whenSeeked(target, time, 400);
       }}
       onOpenChangeComplete={(open) => {
-        if (open) playActiveLightboxVideo();
+        if (!open) return;
+        const target = activeLightboxVideo();
+        if (target && pendingSeek.current !== null) {
+          target.currentTime = pendingSeek.current;
+        }
+        pendingSeek.current = null;
+        playActiveLightboxVideo();
       }}
       onBeforeClose={({ destination }) => {
         lightboxVideos().forEach((video) => video.pause());
@@ -157,7 +174,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               className="design-media"
               aria-label={`Open ${work.title}`}
               crossfade={work.video ? "close" : undefined}
-              onClick={() => (activeId.current = work.id)}
+              onClick={() => openWork(work.id)}
             >
               {({ imageRef }) => (
                 <>
