@@ -1,5 +1,12 @@
 import * as Lightbox from "@ramka/react/lightbox";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { bentoLayout } from "@/lib/bento";
 import "./design-gallery.css";
 
 export interface GalleryWork {
@@ -18,7 +25,8 @@ export interface GalleryWork {
   };
 }
 
-const thumbSizes = "(max-width: 640px) 100vw, 344px";
+const heroSizes = "(max-width: 640px) 100vw, 360px";
+const tileSizes = "(max-width: 640px) 50vw, 240px";
 
 function prefersReducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -241,6 +249,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const pendingSeek = useRef<number | null>(null);
   const emptyPress = useRef<{ x: number; y: number } | null>(null);
   const [lightbox] = useState(() => Lightbox.createHandle());
+  const layout = bentoLayout(works.length);
+  const hiddenWorks = works.slice(layout.tiles.length);
 
   const gridVideo = (id: string | undefined) =>
     gridRef.current?.querySelector<HTMLVideoElement>(
@@ -278,7 +288,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       handle={lightbox}
       loop
       viewTransition="spring"
-      morphTo="active"
+      morphTo="closest"
       scrollTriggerIntoView={[
         { type: "onOpenComplete", behavior: "instant", block: "nearest" },
         { type: "onClose", behavior: "instant", block: "nearest" },
@@ -326,71 +336,109 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         }
       }}
     >
-      <div
-        className="design-grid"
-        ref={(grid) => {
-          gridRef.current = grid;
-          if (grid) return preloadWhenIdle(works);
-        }}
-      >
-        {works.map((work) => (
-          <article className="design-card" key={work.id} data-work={work.id}>
-            <Lightbox.Trigger
-              itemId={work.id}
-              className="design-media"
-              aria-label={`Open ${work.title}`}
-              crossfade={work.video ? "close" : undefined}
-              onClick={() => openWork(work.id)}
-              onPointerEnter={() => preloadFullImage(work.image)}
-              onFocus={() => preloadFullImage(work.image)}
-            >
-              {({ imageRef }) => (
-                <>
-                  <img
-                    className="design-placeholder"
-                    src={work.image.placeholder}
-                    alt=""
-                    aria-hidden="true"
-                    width={work.image.width}
-                    height={work.image.height}
-                    draggable={false}
-                  />
-                  <img
-                    ref={(image) => {
-                      imageRef(image);
-                      return revealWhenLoaded(image);
-                    }}
-                    src={work.image.src}
-                    srcSet={work.image.srcset}
-                    sizes={thumbSizes}
-                    width={work.image.width}
-                    height={work.image.height}
-                    alt={work.description}
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                  />
-                  {work.video && (
-                    <video
-                      ref={(element) =>
-                        autoplayWhenVisible(element, work.video!)
-                      }
-                      muted
-                      loop
-                      playsInline
-                      aria-hidden="true"
-                    />
-                  )}
-                </>
-              )}
-            </Lightbox.Trigger>
-            <h3>
-              <a href={work.href} target="_blank" rel="noopener noreferrer">
-                {work.title}
-              </a>
-            </h3>
-          </article>
-        ))}
+      <div className="design-gallery">
+        <div
+          className="design-grid"
+          ref={(grid) => {
+            gridRef.current = grid;
+            if (grid) return preloadWhenIdle(works);
+          }}
+          style={
+            {
+              "--columns": layout.columns,
+              "--mobile-columns": layout.mobileColumns,
+            } as CSSProperties
+          }
+        >
+          {layout.tiles.map((tile, index) => {
+            const work = works[index]!;
+            const isHero = tile.desktop.columns > 1;
+            const overflow =
+              index === layout.tiles.length - 1 ? hiddenWorks : [];
+            return (
+              <Lightbox.Trigger
+                key={work.id}
+                itemId={work.id}
+                overflowItemIds={overflow.map((hidden) => hidden.id)}
+                className="design-tile"
+                data-work={work.id}
+                aria-label={
+                  overflow.length > 0
+                    ? `Open ${work.title} and ${overflow.length} more`
+                    : `Open ${work.title}`
+                }
+                crossfade={
+                  overflow.length > 0
+                    ? "both"
+                    : work.video
+                      ? "close"
+                      : undefined
+                }
+                onClick={() => openWork(work.id)}
+                onPointerEnter={() => preloadFullImage(work.image)}
+                onFocus={() => preloadFullImage(work.image)}
+                style={
+                  {
+                    "--span-columns": tile.desktop.columns,
+                    "--span-rows": tile.desktop.rows,
+                    "--mobile-span-columns": tile.mobile.columns,
+                    "--mobile-span-rows": tile.mobile.rows,
+                  } as CSSProperties
+                }
+              >
+                {({ imageRef, morphRef }) => (
+                  <>
+                    <span className="design-media" ref={morphRef}>
+                      <img
+                        className="design-placeholder"
+                        src={work.image.placeholder}
+                        alt=""
+                        aria-hidden="true"
+                        width={work.image.width}
+                        height={work.image.height}
+                        draggable={false}
+                      />
+                      <img
+                        ref={(image) => {
+                          imageRef(image);
+                          return revealWhenLoaded(image);
+                        }}
+                        src={work.image.src}
+                        srcSet={work.image.srcset}
+                        sizes={isHero ? heroSizes : tileSizes}
+                        width={work.image.width}
+                        height={work.image.height}
+                        alt={work.description}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                      />
+                      {work.video && (
+                        <video
+                          ref={(element) =>
+                            autoplayWhenVisible(element, work.video!)
+                          }
+                          muted
+                          loop
+                          playsInline
+                          aria-hidden="true"
+                        />
+                      )}
+                      {overflow.length > 0 && (
+                        <span className="design-more" aria-hidden="true">
+                          +{overflow.length}
+                        </span>
+                      )}
+                    </span>
+                    <span className="design-tile-label" aria-hidden="true">
+                      {work.title}
+                    </span>
+                  </>
+                )}
+              </Lightbox.Trigger>
+            );
+          })}
+        </div>
       </div>
 
       <Lightbox.Portal className="design-lightbox">
