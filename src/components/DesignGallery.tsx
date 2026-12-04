@@ -135,6 +135,17 @@ function seekWhenReady(video: HTMLVideoElement, time: number) {
   });
 }
 
+function slideInMedia(index: number, direction: 1 | -1) {
+  if (prefersReducedMotion()) return;
+  const media = document
+    .querySelectorAll(".design-lightbox-slide")
+    [index]?.querySelector(".design-lightbox-media");
+  media?.animate(
+    { opacity: [0, 1], translate: [`${direction * 2}rem 0`, "0 0"] },
+    { duration: 320, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+  );
+}
+
 function hideReturnedFocusRing(grid: HTMLElement | null) {
   if (!grid) return;
   grid.dataset.focusReturn = "";
@@ -164,6 +175,7 @@ function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
 export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const activeId = useRef(works[0]?.id);
+  const activeIndex = useRef(0);
   const pendingSeek = useRef<number | null>(null);
 
   const gridVideo = (id: string | undefined) =>
@@ -183,6 +195,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
 
   const openWork = (id: string) => {
     activeId.current = id;
+    activeIndex.current = works.findIndex((work) => work.id === id);
     pendingSeek.current = gridVideo(id)?.currentTime ?? null;
   };
 
@@ -205,8 +218,16 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         { type: "onOpenComplete", behavior: "instant", block: "nearest" },
         { type: "onClose", behavior: "instant", block: "nearest" },
       ]}
-      onValueChange={(id) => {
+      onValueChange={(id, { index, source }) => {
+        const previous = activeIndex.current;
         activeId.current = id;
+        activeIndex.current = index;
+        if (source === "button" || source === "keyboard") {
+          const wrapped =
+            works.length > 2 && Math.abs(index - previous) === works.length - 1;
+          const forward = index > previous !== wrapped;
+          slideInMedia(index, forward ? 1 : -1);
+        }
         requestAnimationFrame(playActiveLightboxVideo);
       }}
       onBeforeOpen={async ({ destination }) => {
