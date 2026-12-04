@@ -146,6 +146,23 @@ function slideInMedia(index: number, direction: 1 | -1) {
   );
 }
 
+function pinCaptionToMedia(content: HTMLElement) {
+  const media = content.querySelector(
+    "[data-ramka-item][data-active] .design-lightbox-media",
+  );
+  if (!media) return;
+  const bottom = media.getBoundingClientRect().bottom;
+  const top = content.getBoundingClientRect().top;
+  content.style.setProperty("--caption-top", `${bottom - top}px`);
+}
+
+function pinCaptionOnResize(content: HTMLElement | null) {
+  if (!content) return;
+  const observer = new ResizeObserver(() => pinCaptionToMedia(content));
+  observer.observe(content);
+  return () => observer.disconnect();
+}
+
 function hideReturnedFocusRing(grid: HTMLElement | null) {
   if (!grid) return;
   grid.dataset.focusReturn = "";
@@ -228,7 +245,13 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           const forward = index > previous !== wrapped;
           slideInMedia(index, forward ? 1 : -1);
         }
-        requestAnimationFrame(playActiveLightboxVideo);
+        requestAnimationFrame(() => {
+          const content = document.querySelector<HTMLElement>(
+            "[data-ramka-content]",
+          );
+          if (content) pinCaptionToMedia(content);
+          playActiveLightboxVideo();
+        });
       }}
       onBeforeOpen={async ({ destination }) => {
         const target = destination?.querySelector("video");
@@ -308,6 +331,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       <Lightbox.Portal className="design-lightbox">
         <Lightbox.Backdrop className="design-lightbox-backdrop" />
         <Lightbox.Content
+          ref={pinCaptionOnResize}
           className="design-lightbox-content"
           aria-label="Design work"
         >
