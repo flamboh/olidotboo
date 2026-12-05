@@ -9,7 +9,13 @@ export interface GalleryWork {
   description: string;
   descriptionLink?: { text: string; href: string };
   video?: { webm: string; mp4: string };
-  image: { src: string; srcset: string; width: number; height: number };
+  image: {
+    src: string;
+    srcset: string;
+    placeholder: string;
+    width: number;
+    height: number;
+  };
 }
 
 const thumbSizes = "(max-width: 640px) 100vw, 344px";
@@ -113,12 +119,41 @@ function autoplayWhenVisible(
   };
 }
 
-function fadeInWhenLoaded(image: HTMLImageElement | null) {
-  if (!image || (image.complete && image.naturalWidth > 0)) return;
-  image.dataset.loading = "";
-  const reveal = () => delete image.dataset.loading;
+function revealWhenLoaded(image: HTMLImageElement | null) {
+  if (!image) return;
+  const reveal = () => (image.dataset.loaded = "");
+  if (image.complete && image.naturalWidth > 0) {
+    reveal();
+    return;
+  }
   image.addEventListener("load", reveal, { once: true });
   return () => image.removeEventListener("load", reveal);
+}
+
+const preloadedImages = new Set<string>();
+
+function preloadFullImage(image: GalleryWork["image"]) {
+  if (preloadedImages.has(image.src)) return;
+  preloadedImages.add(image.src);
+  const loader = new Image();
+  loader.sizes = "100vw";
+  loader.srcset = image.srcset;
+  loader.src = image.src;
+}
+
+function preloadWhenIdle(works: GalleryWork[]) {
+  const preloadAll = () =>
+    works.forEach((work) => preloadFullImage(work.image));
+  const schedule = () => {
+    if ("requestIdleCallback" in window) requestIdleCallback(preloadAll);
+    else setTimeout(preloadAll, 200);
+  };
+  if (document.readyState === "complete") {
+    schedule();
+    return;
+  }
+  window.addEventListener("load", schedule, { once: true });
+  return () => window.removeEventListener("load", schedule);
 }
 
 function hasMetadata(video: HTMLVideoElement) {
@@ -278,7 +313,13 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         }
       }}
     >
-      <div className="design-grid" ref={gridRef}>
+      <div
+        className="design-grid"
+        ref={(grid) => {
+          gridRef.current = grid;
+          if (grid) return preloadWhenIdle(works);
+        }}
+      >
         {works.map((work) => (
           <article className="design-card" key={work.id} data-work={work.id}>
             <Lightbox.Trigger
@@ -287,13 +328,24 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               aria-label={`Open ${work.title}`}
               crossfade={work.video ? "close" : undefined}
               onClick={() => openWork(work.id)}
+              onPointerEnter={() => preloadFullImage(work.image)}
+              onFocus={() => preloadFullImage(work.image)}
             >
               {({ imageRef }) => (
                 <>
                   <img
+                    className="design-placeholder"
+                    src={work.image.placeholder}
+                    alt=""
+                    aria-hidden="true"
+                    width={work.image.width}
+                    height={work.image.height}
+                    draggable={false}
+                  />
+                  <img
                     ref={(image) => {
                       imageRef(image);
-                      return fadeInWhenLoaded(image);
+                      return revealWhenLoaded(image);
                     }}
                     src={work.image.src}
                     srcSet={work.image.srcset}

@@ -56,11 +56,18 @@
 
 .design-media img {
   color: transparent;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease;
 }
 
-.design-media img[data-loading] {
-  opacity: 0;
+.design-media .design-placeholder {
+  filter: blur(12px);
+  scale: 1.1;
+}
+
+@media (scripting: enabled) {
+  .design-media img:not(.design-placeholder, [data-loaded]) {
+    opacity: 0;
+  }
 }
 
 .design-media video {

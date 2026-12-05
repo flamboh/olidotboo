@@ -9,6 +9,12 @@ const works: GalleryWork[] = await Promise.all(
       src: work.image,
       widths: [480, 760, 1140, 1520],
     });
+    const placeholder = await getImage({
+      src: work.image,
+      width: 24,
+      format: "webp",
+      quality: 50,
+    });
     return {
       id: work.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       title: work.title,
@@ -19,6 +25,7 @@ const works: GalleryWork[] = await Promise.all(
       image: {
         src: image.src,
         srcset: image.srcSet.attribute,
+        placeholder: placeholder.src,
         width: work.image.width,
         height: work.image.height,
       },
