@@ -1,5 +1,5 @@
 import * as Lightbox from "@ramka/react/lightbox";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import "./design-gallery.css";
 
 export interface GalleryWork {
@@ -211,6 +211,16 @@ function hideReturnedFocusRing(grid: HTMLElement | null) {
   grid.addEventListener("focusout", reveal);
 }
 
+const keepOpenTargets =
+  ".design-lightbox-media, .design-lightbox-caption, button, a";
+
+function isEmptySpace(event: MouseEvent) {
+  return (
+    event.target !== event.currentTarget &&
+    !(event.target as Element).closest(keepOpenTargets)
+  );
+}
+
 function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
   return new Promise<void>((resolve) => {
     const done = () => {
@@ -229,6 +239,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const activeId = useRef(works[0]?.id);
   const activeIndex = useRef(0);
   const pendingSeek = useRef<number | null>(null);
+  const emptyPress = useRef<{ x: number; y: number } | null>(null);
+  const [lightbox] = useState(() => Lightbox.createHandle());
 
   const gridVideo = (id: string | undefined) =>
     gridRef.current?.querySelector<HTMLVideoElement>(
@@ -263,6 +275,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
 
   return (
     <Lightbox.Root
+      handle={lightbox}
       loop
       viewTransition="spring"
       morphTo="active"
@@ -386,6 +399,21 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           ref={pinCaptionOnResize}
           className="design-lightbox-content"
           aria-label="Design work"
+          onPointerDown={(event) => {
+            emptyPress.current = isEmptySpace(event)
+              ? { x: event.clientX, y: event.clientY }
+              : null;
+          }}
+          onClick={(event) => {
+            const start = emptyPress.current;
+            emptyPress.current = null;
+            if (!start || !isEmptySpace(event)) return;
+            const moved = Math.hypot(
+              event.clientX - start.x,
+              event.clientY - start.y,
+            );
+            if (moved < 10) lightbox.close();
+          }}
         >
           <Lightbox.Slides
             className="design-lightbox-slides"
