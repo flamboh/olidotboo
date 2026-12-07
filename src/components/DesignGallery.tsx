@@ -2,7 +2,9 @@ import * as Lightbox from "@ramka/react/lightbox";
 import {
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -29,6 +31,49 @@ export interface GalleryWork {
 
 const heroSizes = "(max-width: 640px) 100vw, 360px";
 const tileSizes = "(max-width: 640px) 50vw, 240px";
+const gridSizes = "(max-width: 420px) 100vw, (max-width: 640px) 50vw, 300px";
+const carouselSizes = "(max-width: 640px) 80vw, 480px";
+
+type GalleryMode = "overlay" | "grid" | "carousel" | "captions";
+
+const defaultGalleryMode: GalleryMode = "overlay";
+
+function readGalleryMode(): GalleryMode {
+  const mode = document.documentElement.dataset.gallery;
+  return mode === "grid" || mode === "carousel" || mode === "captions"
+    ? mode
+    : defaultGalleryMode;
+}
+
+function watchGalleryMode(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-gallery"],
+  });
+  return () => observer.disconnect();
+}
+
+function tileSizesFor(mode: GalleryMode, isHero: boolean) {
+  if (mode === "grid") return gridSizes;
+  if (mode === "carousel") return carouselSizes;
+  return isHero ? heroSizes : tileSizes;
+}
+
+function nearestSlide(grid: HTMLElement) {
+  const tiles = Array.from(grid.children) as HTMLElement[];
+  if (grid.scrollLeft >= grid.scrollWidth - grid.clientWidth - 1) {
+    return tiles.length - 1;
+  }
+  const first = tiles[0]?.offsetLeft ?? 0;
+  let nearest = 0;
+  tiles.forEach((tile, index) => {
+    const distance = Math.abs(tile.offsetLeft - first - grid.scrollLeft);
+    const best = Math.abs(tiles[nearest]!.offsetLeft - first - grid.scrollLeft);
+    if (distance < best) nearest = index;
+  });
+  return nearest;
+}
 
 function prefersReducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -253,6 +298,39 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
   const hiddenWorks = works.slice(layout.tiles.length);
+  const mode = useSyncExternalStore(
+    watchGalleryMode,
+    readGalleryMode,
+    () => defaultGalleryMode,
+  );
+  const [slide, setSlide] = useState(0);
+  const [slideMode, setSlideMode] = useState(mode);
+  if (slideMode !== mode) {
+    setSlideMode(mode);
+    setSlide(0);
+  }
+  const lastSlide = layout.tiles.length - 1;
+
+  const showSlide = (index: number, focus = false) => {
+    const grid = gridRef.current;
+    const tiles = grid ? (Array.from(grid.children) as HTMLElement[]) : [];
+    const target = tiles[Math.max(0, Math.min(index, lastSlide))];
+    if (!grid || !target) return;
+    grid.scrollTo({
+      left: target.offsetLeft - tiles[0]!.offsetLeft,
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
+    });
+    if (focus) target.focus({ preventScroll: true });
+  };
+
+  const stepWithArrows = (event: KeyboardEvent, index: number) => {
+    if (mode !== "carousel") return;
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    showSlide(index + step, true);
+  };
 
   const gridVideo = (id: string | undefined) =>
     gridRef.current?.querySelector<HTMLVideoElement>(
@@ -345,6 +423,10 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             gridRef.current = grid;
             if (grid) return preloadWhenIdle(works);
           }}
+          onScroll={(event) => {
+            if (mode === "carousel")
+              setSlide(nearestSlide(event.currentTarget));
+          }}
           style={
             {
               "--columns": layout.columns,
@@ -379,6 +461,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                 onClick={() => openWork(work.id)}
                 onPointerEnter={() => preloadFullImage(work.image)}
                 onFocus={() => preloadFullImage(work.image)}
+                onKeyDown={(event: KeyboardEvent) =>
+                  stepWithArrows(event, index)
+                }
                 style={
                   {
                     "--span-columns": tile.desktop.columns,
@@ -407,7 +492,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         }}
                         src={work.image.src}
                         srcSet={work.image.srcset}
-                        sizes={isHero ? heroSizes : tileSizes}
+                        sizes={tileSizesFor(mode, isHero)}
                         width={work.image.width}
                         height={work.image.height}
                         alt={work.description}
@@ -449,6 +534,31 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             );
           })}
         </div>
+        {mode === "carousel" && (
+          <div className="design-carousel-controls">
+            <span className="design-lightbox-counter">
+              {slide + 1} / {layout.tiles.length}
+            </span>
+            <span className="design-carousel-buttons">
+              <button
+                type="button"
+                className="design-lightbox-button"
+                disabled={slide === 0}
+                onClick={() => showSlide(slide - 1)}
+              >
+                [Prev]
+              </button>
+              <button
+                type="button"
+                className="design-lightbox-button"
+                disabled={slide === lastSlide}
+                onClick={() => showSlide(slide + 1)}
+              >
+                [Next]
+              </button>
+            </span>
+          </div>
+        )}
       </div>
 
       <Lightbox.Portal className="design-lightbox">

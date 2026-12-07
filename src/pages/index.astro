@@ -28,6 +28,16 @@ const layoutOptions = [
       { id: "after", label: "Text only" },
     ],
   },
+  {
+    key: "gallery",
+    label: "Gallery",
+    choices: [
+      { id: "overlay", label: "Bento, titles on hover" },
+      { id: "grid", label: "Even grid" },
+      { id: "carousel", label: "Carousel" },
+      { id: "captions", label: "Bento, titles below" },
+    ],
+  },
 ];
 const layoutDefaults = Object.fromEntries(
   layoutOptions.map((option) => [option.key, option.choices[0].id]),
