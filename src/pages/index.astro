@@ -15,6 +15,30 @@ import {
   isAstroFont,
 } from "@/lib/body-fonts";
 
+const layoutOptions = [
+  {
+    key: "icons",
+    label: "Icons",
+    choices: [
+      { id: "tile", label: "Tiles" },
+      { id: "small", label: "Small" },
+      { id: "chip", label: "Chips" },
+      { id: "joined", label: "Joined underline" },
+      { id: "mono", label: "Muted" },
+      { id: "after", label: "Text only" },
+    ],
+  },
+];
+const layoutDefaults = Object.fromEntries(
+  layoutOptions.map((option) => [option.key, option.choices[0].id]),
+);
+const layoutChoices = Object.fromEntries(
+  layoutOptions.map((option) => [
+    option.key,
+    option.choices.map((choice) => choice.id),
+  ]),
+);
+
 const siteUrl = "https://oli.boo/";
 const title = "Oliver Boorstein";
 const description =
@@ -36,7 +60,13 @@ const person = {
 const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person)}</script>`;
 ---
 
-<html lang="en" data-body-font={defaultBodyFont}>
+<html
+  lang="en"
+  data-body-font={defaultBodyFont}
+  {...Object.fromEntries(
+    Object.entries(layoutDefaults).map(([key, id]) => [`data-${key}`, id]),
+  )}
+>
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.ico" />
@@ -71,7 +101,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@flambohh" />
     <Fragment set:html={personJsonLd} />
-    <script is:inline define:vars={{ bodyFontVariables }}>
+    <script is:inline define:vars={{ bodyFontVariables, layoutChoices }}>
       const stored = localStorage.getItem("theme");
       document.documentElement.dataset.theme =
         stored ??
@@ -86,6 +116,12 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       if (storedFont && Object.hasOwn(bodyFontVariables, storedFont)) {
         root.dataset.bodyFont = storedFont;
       }
+      Object.entries(layoutChoices).forEach(([key, ids]) => {
+        const storedLayout = localStorage.getItem(`layout-${key}`);
+        if (storedLayout && ids.includes(storedLayout)) {
+          root.dataset[key] = storedLayout;
+        }
+      });
       const body = primaryFamily(bodyFontVariables[root.dataset.bodyFont]);
       const reveal = () => root.classList.remove("fonts-loading");
       root.classList.add("fonts-loading");
@@ -122,6 +158,18 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
               }
             </select>
           </label>
+          {
+            layoutOptions.map((option) => (
+              <label class="font-picker">
+                <span>{option.label}:</span>
+                <select data-layout-picker={option.key}>
+                  {option.choices.map((choice) => (
+                    <option value={choice.id}>{choice.label}</option>
+                  ))}
+                </select>
+              </label>
+            ))
+          }
         </div>
       </header>
 
@@ -129,53 +177,61 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         <p>Hii I'm Oliver!</p>
         <p>
           I'm currently working on design and agent experiences at
-          <Mention {...mentions.crescent} />. I've also been contributing to
+          <span class="nowrap"><Mention {...mentions.crescent} />.</span> I've also
+          been contributing to
           <Mention {...mentions.t3Code} /> and building websites in the music world
           like
           <a href={mentions.juno.href} target="_blank" rel="noopener noreferrer"
             >{mentions.juno.name}</a
           >
           <Mention {...mentions.pleaseGodForbid} /> and
-          <Mention {...mentions.tagium} />.
+          <span class="nowrap"><Mention {...mentions.tagium} />.</span>
         </p>
         <p>
           You can reach me by
-          <button
-            class="mention copy-email"
-            type="button"
-            title={email}
-            data-copy-email
-            data-email={email}
-          >
-            {
-              [
-                <span class="copy-status" role="status" data-copy-status />,
-                <MailIcon class="social-icon" aria-hidden="true" />,
-                "email",
-              ]
-            }
-          </button>, or find me on
+          <span class="nowrap"
+            ><button
+              class="mention copy-email"
+              type="button"
+              title={email}
+              data-copy-email
+              data-email={email}
+            >
+              {
+                [
+                  <span class="copy-status" role="status" data-copy-status />,
+                  <MailIcon class="social-icon" aria-hidden="true" />,
+                  "email",
+                ]
+              }
+            </button>,</span
+          > or find me on
           {
             socials.map((social, index) => [
               index === socials.length - 1 ? "and " : "",
-              <a
-                class="mention"
-                href={social.href}
-                target="_blank"
-                rel="me noopener noreferrer"
-              >
+              <span class="nowrap">
                 {[
-                  <social.Icon
-                    class="social-icon"
-                    width={16}
-                    height={16}
-                    fill={social.color}
-                    aria-hidden="true"
-                  />,
-                  social.label,
+                  <a
+                    class="mention"
+                    href={social.href}
+                    target="_blank"
+                    rel="me noopener noreferrer"
+                  >
+                    {[
+                      <social.Icon
+                        class="social-icon"
+                        width={16}
+                        height={16}
+                        fill={social.color}
+                        aria-hidden="true"
+                      />,
+                      social.label,
+                    ]}
+                  </a>,
+                  index < socials.length - 1 ? "," : ".",
                 ]}
-              </a>,
-              index < socials.length - 1 ? ", " : ".",
+              </span>,
+              index < socials.length - 1 ? " " : "",
             ])
           }
         </p>
@@ -290,6 +346,17 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             localStorage.removeItem("body-font");
           });
       }
+
+      document.querySelectorAll("[data-layout-picker]").forEach((select) => {
+        if (!(select instanceof HTMLSelectElement)) return;
+        const key = select.dataset.layoutPicker;
+        if (!key) return;
+        select.value = root.dataset[key] ?? select.value;
+        select.addEventListener("change", () => {
+          root.dataset[key] = select.value;
+          localStorage.setItem(`layout-${key}`, select.value);
+        });
+      });
 
       const copyButton =
         document.querySelector<HTMLButtonElement>("[data-copy-email]");
@@ -464,6 +531,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         text-wrap: pretty;
       }
 
+      .nowrap {
+        white-space: nowrap;
+      }
+
       .mention {
         display: inline-flex;
         align-items: baseline;
@@ -487,6 +558,66 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       .copy-email .social-icon {
         color: var(--fg-secondary);
+      }
+
+      html[data-icons="small"] .intro .mention {
+        gap: 0.25em;
+      }
+
+      html[data-icons="small"] .intro .mention .entry-icon {
+        width: 0.9em;
+        height: 0.9em;
+        border-radius: 3px;
+        transform: translateY(0.09em);
+      }
+
+      html[data-icons="small"] .intro .social-icon {
+        width: 0.85em;
+        height: 0.85em;
+        transform: translateY(0.07em);
+      }
+
+      html[data-icons="chip"] .intro .mention {
+        padding: 0 0.35em 0 0.3em;
+        text-decoration: none;
+        background: color-mix(in srgb, var(--fg) 9%, transparent);
+        border-radius: 6px;
+        transition: var(--theme-fade) ease;
+        transition-property: color, background-color;
+      }
+
+      html[data-icons="chip"] .intro .mention:hover {
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
+      }
+
+      html[data-icons="joined"] .intro .mention {
+        text-decoration: none;
+        background: linear-gradient(var(--fg-tertiary), var(--fg-tertiary))
+          no-repeat 0 calc(100% - 0.14em) / 100% 1px;
+      }
+
+      html[data-icons="joined"] .intro .mention:hover {
+        background-image: linear-gradient(var(--accent), var(--accent));
+      }
+
+      html[data-icons="mono"] .intro .mention .entry-icon,
+      html[data-icons="mono"] .intro .social-icon {
+        filter: grayscale(1);
+        opacity: 0.75;
+        transition:
+          filter var(--theme-fade) ease,
+          opacity var(--theme-fade) ease;
+      }
+
+      html[data-icons="mono"] .intro .mention:hover .entry-icon,
+      html[data-icons="mono"] .intro .mention:hover .social-icon {
+        filter: none;
+        opacity: 1;
+      }
+
+      html[data-icons="after"] .intro .mention .entry-icon,
+      html[data-icons="after"] .intro .social-icon {
+        display: none;
       }
 
       .copy-email {
