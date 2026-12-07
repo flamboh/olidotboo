@@ -4,11 +4,12 @@ import react from "@astrojs/react";
 import { defineConfig, envField, fontProviders } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import { redact } from "@tanstack/redact/vite";
+import { contentEditor } from "./src/editor/integration.ts";
 
 // https://astro.build/config
 export default defineConfig({
   adapter: cloudflare({ imageService: "compile" }),
-  integrations: [react()],
+  integrations: [react(), contentEditor()],
   fonts: [
     {
       provider: fontProviders.fontshare(),
