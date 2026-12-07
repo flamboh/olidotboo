@@ -1,4 +1,6 @@
 ---
+import { ACTIVITY_WEEKS } from "@/lib/activity";
+
 interface Props {
   username: string;
   source: "github" | "lastfm";
@@ -18,38 +20,53 @@ const {
 } = Astro.props;
 const encodedUsername = encodeURIComponent(username);
 const endpoint = `https://heat.oli.boo/${source}/${encodedUsername}`;
-const totalLabel = source === "github" ? "contributions" : "plays";
+const sourceName = source === "github" ? "GitHub" : "Last.fm";
+const countSingular = source === "github" ? "contribution" : "play";
+const countPlural = source === "github" ? "contributions" : "plays";
+const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 ---
 
 <div class:list={["activity-source", { "activity-source--spaced": spaced }]}>
   <h3 class="activity-source-label">
-    {source === "github" ? "GitHub" : "Last.fm"}
+    <a
+      href={profileUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${username}'s ${sourceName} profile`}
+    >
+      {sourceName}
+    </a>
   </h3>
-  <a
+  <div
     class="activity-heatmap"
-    href={profileUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    aria-label={`${username}'s ${source === "github" ? "GitHub" : "Last.fm"} profile`}
+    data-activity-heatmap
+    data-source={source}
+    data-days-endpoint={`${endpoint}?display=minimal`}
+    data-streak-endpoint={`${endpoint}/streak`}
+    data-streak-label={streakLabel}
+    data-count-singular={countSingular}
+    data-count-plural={countPlural}
+    data-label={alt}
   >
-    <img
-      class="activity-heatmap-image"
-      src={`${endpoint}?display=minimal`}
-      {alt}
-      loading="lazy"
-      width="686"
-      height="88"
-      data-activity-image
-      data-theme-endpoint={`${endpoint}?display=minimal`}
-    />
-  </a>
+    <div
+      class="activity-grid"
+      role="img"
+      aria-label={`${alt} over the last 6 months`}
+      style={`--weeks: ${ACTIVITY_WEEKS}`}
+      data-activity-grid
+    >
+      {
+        cells.map((index) => (
+          <span class="activity-cell" data-index={index} data-level="0" />
+        ))
+      }
+    </div>
+    <span class="activity-tooltip" data-activity-tooltip aria-hidden="true"
+    ></span>
+  </div>
   <p
     class="activity-summary"
     data-activity-summary
-    data-streak-endpoint={`${endpoint}/streak`}
-    data-total-endpoint={`${endpoint}/total`}
-    data-streak-label={streakLabel}
-    data-total-label={totalLabel}
     aria-live="polite"
     aria-atomic="true"
   >
@@ -57,167 +74,195 @@ const totalLabel = source === "github" ? "contributions" : "plays";
 </div>
 
 <script>
-  import { applySvgTheme, type SvgTheme } from "@/lib/svg-theme";
+  import {
+    countLabel,
+    formatActivityDate,
+    parseActivityDays,
+    recentWeekCells,
+    totalCount,
+    type ActivityDay,
+  } from "@/lib/activity";
 
-  const pageRoot = document.documentElement;
-  const svgResponses = new Map<string, Promise<string>>();
-  const themedUrls = new WeakMap<
-    HTMLImageElement,
-    Partial<Record<SvgTheme, string>>
-  >();
-  const crossfadeDuration =
-    parseFloat(getComputedStyle(pageRoot).getPropertyValue("--crossfade")) *
-      1000 || 220;
+  const revealStep = 14;
+  const revealDuration = 360;
 
-  function crossfade(image: HTMLImageElement, nextSrc: string) {
-    const ghost = document.createElement("img");
-    ghost.className = "activity-heatmap-ghost";
-    ghost.src = image.src;
-    ghost.alt = "";
-    ghost.setAttribute("aria-hidden", "true");
-    image.parentElement?.appendChild(ghost);
-
-    image.src = nextSrc;
-    void getComputedStyle(ghost).opacity;
-    ghost.dataset.fading = "true";
-    setTimeout(() => ghost.remove(), crossfadeDuration + 60);
-  }
-
-  function getSvg(endpoint: string) {
-    const cached = svgResponses.get(endpoint);
-    if (cached) return cached;
-
-    const request = fetch(endpoint).then((response) => {
-      if (!response.ok) throw new Error("Unable to load activity SVG");
-      return response.text();
-    });
-    svgResponses.set(endpoint, request);
-    return request;
-  }
-
-  async function prepareThemes(image: HTMLImageElement, endpoint: string) {
-    const svg = await getSvg(endpoint);
-    const variants = themedUrls.get(image) ?? {};
-    themedUrls.set(image, variants);
-
-    await Promise.all(
-      (["light", "dark"] as SvgTheme[]).map(async (variant) => {
-        if (variants[variant]) return;
-        variants[variant] = URL.createObjectURL(
-          new Blob([applySvgTheme(svg, variant)], { type: "image/svg+xml" }),
-        );
-        const preload = new Image();
-        preload.src = variants[variant];
-        await preload.decode().catch(() => undefined);
-      }),
-    );
-  }
-
-  async function applyActivityImageTheme(
-    image: HTMLImageElement,
-    theme: SvgTheme,
-  ) {
-    const endpoint = image.dataset.themeEndpoint;
-    if (!endpoint) return;
-
+  async function fetchStreak(endpoint: string) {
     try {
-      if (!themedUrls.get(image)?.[theme]) await prepareThemes(image, endpoint);
-      const next = themedUrls.get(image)?.[theme];
-      if (!next || pageRoot.dataset.theme !== theme || image.src === next)
-        return;
-
-      const animate =
-        image.dataset.visible === "true" &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (animate) {
-        crossfade(image, next);
-      } else {
-        image.src = next;
-      }
-    } catch {}
+      const response = await fetch(endpoint);
+      if (!response.ok) return null;
+      const data: unknown = await response.json();
+      if (
+        typeof data !== "object" ||
+        data === null ||
+        !("streak" in data) ||
+        typeof data.streak !== "number"
+      )
+        return null;
+      return data.streak;
+    } catch {
+      return null;
+    }
   }
 
-  function syncActivityImageThemes() {
-    const theme = pageRoot.dataset.theme;
-    if (theme !== "light" && theme !== "dark") return;
-
-    document
-      .querySelectorAll<HTMLImageElement>("[data-activity-image]")
-      .forEach((image) => void applyActivityImageTheme(image, theme));
+  async function fetchDays(endpoint: string) {
+    try {
+      const response = await fetch(endpoint);
+      return response.ok ? parseActivityDays(await response.text()) : [];
+    } catch {
+      return [];
+    }
   }
 
-  new MutationObserver(syncActivityImageThemes).observe(pageRoot, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  syncActivityImageThemes();
+  function attachTooltip(
+    heatmap: HTMLElement,
+    grid: HTMLElement,
+    tooltip: HTMLElement,
+    days: (ActivityDay | null)[],
+    singular: string,
+    plural: string,
+  ) {
+    let active: HTMLElement | null = null;
+    let reset: ReturnType<typeof setTimeout> | undefined;
 
-  document
-    .querySelectorAll<HTMLImageElement>("[data-activity-image]")
-    .forEach((image) => {
-      const reveal = () => (image.dataset.visible = "true");
-      if (image.complete && image.naturalWidth > 0) {
-        reveal();
-      } else {
-        image.addEventListener("load", reveal, { once: true });
-      }
-    });
+    const hide = () => {
+      if (!active) return;
+      active.removeAttribute("data-active");
+      active = null;
+      tooltip.removeAttribute("data-visible");
+      reset = setTimeout(() => {
+        tooltip.style.left = "";
+        tooltip.style.top = "";
+      }, 200);
+    };
 
-  document
-    .querySelectorAll<HTMLElement>("[data-activity-summary]")
-    .forEach(async (element) => {
-      if (element.dataset.loaded === "true") return;
-      element.dataset.loaded = "true";
+    const show = (cell: HTMLElement) => {
+      if (cell === active) return;
+      const day = days[Number(cell.dataset.index)];
+      if (!day) return;
 
-      const streakEndpoint = element.dataset.streakEndpoint;
-      const totalEndpoint = element.dataset.totalEndpoint;
-      const streakLabel = element.dataset.streakLabel;
-      const totalLabel = element.dataset.totalLabel;
-      if (!streakEndpoint || !totalEndpoint || !streakLabel || !totalLabel)
-        return;
+      clearTimeout(reset);
+      active?.removeAttribute("data-active");
+      active = cell;
+      cell.dataset.active = "true";
+      tooltip.textContent = `${countLabel(day.count, singular, plural)} · ${formatActivityDate(day.date)}`;
 
-      const streakText = fetch(streakEndpoint)
-        .then(async (response) => {
-          if (!response.ok) return null;
-          const data: unknown = await response.json();
-          if (
-            typeof data !== "object" ||
-            data === null ||
-            !("streak" in data) ||
-            typeof data.streak !== "number"
-          )
-            return null;
-
-          const days = data.streak;
-          return `${days.toLocaleString()} day${days === 1 ? "" : "s"} ${streakLabel} streak`;
-        })
-        .catch(() => null);
-
-      const totalText = fetch(totalEndpoint)
-        .then(async (response) => {
-          if (!response.ok) return null;
-          const data: unknown = await response.json();
-          if (
-            typeof data !== "object" ||
-            data === null ||
-            !("total" in data) ||
-            typeof data.total !== "number"
-          )
-            return null;
-
-          return `${data.total.toLocaleString()} ${totalLabel} in the last year`;
-        })
-        .catch(() => null);
-
-      const parts = (await Promise.all([streakText, totalText])).filter(
-        (part): part is string => part !== null,
+      const half = tooltip.offsetWidth / 2;
+      const centre = cell.offsetLeft + cell.offsetWidth / 2;
+      const left = Math.min(
+        Math.max(centre, half),
+        Math.max(heatmap.clientWidth - half, half),
       );
-      if (parts.length > 0) {
-        element.textContent = parts.join(" · ");
-        element.dataset.visible = "true";
-      }
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${cell.offsetTop}px`;
+      tooltip.dataset.visible = "true";
+    };
+
+    const cellFrom = (target: EventTarget | null) =>
+      target instanceof HTMLElement && target.dataset.index !== undefined
+        ? target
+        : null;
+
+    grid.addEventListener("pointerover", (event) => {
+      if (event.pointerType === "touch") return;
+      const cell = cellFrom(event.target);
+      if (cell) show(cell);
     });
+    grid.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") hide();
+    });
+    grid.addEventListener("click", (event) => {
+      const cell = cellFrom(event.target);
+      if (cell) show(cell);
+      else hide();
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (event.target instanceof Node && grid.contains(event.target)) return;
+      hide();
+    });
+    window.addEventListener("resize", hide);
+  }
+
+  async function load(heatmap: HTMLElement) {
+    if (heatmap.dataset.loaded === "true") return;
+    heatmap.dataset.loaded = "true";
+
+    const grid = heatmap.querySelector<HTMLElement>("[data-activity-grid]");
+    const tooltip = heatmap.querySelector<HTMLElement>(
+      "[data-activity-tooltip]",
+    );
+    const summary = heatmap.parentElement?.querySelector<HTMLElement>(
+      "[data-activity-summary]",
+    );
+    const {
+      daysEndpoint,
+      streakEndpoint,
+      streakLabel,
+      countSingular,
+      countPlural,
+      label,
+    } = heatmap.dataset;
+    if (
+      !grid ||
+      !tooltip ||
+      !daysEndpoint ||
+      !streakEndpoint ||
+      !streakLabel ||
+      !countSingular ||
+      !countPlural
+    )
+      return;
+
+    const streakRequest = fetchStreak(streakEndpoint);
+    const parsed = await fetchDays(daysEndpoint);
+    if (parsed.length === 0) {
+      if (summary) {
+        summary.textContent = "Activity unavailable";
+        summary.dataset.visible = "true";
+      }
+      return;
+    }
+    const days = recentWeekCells(parsed);
+
+    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cells = grid.querySelectorAll<HTMLElement>("[data-index]");
+    if (animate) grid.dataset.revealing = "true";
+    cells.forEach((cell, index) => {
+      const day = days[index];
+      if (!day) {
+        cell.dataset.empty = "true";
+        return;
+      }
+      cell.style.setProperty("--column", String(Math.floor(index / 7)));
+      cell.dataset.level = String(day.level);
+    });
+    if (animate) {
+      setTimeout(
+        () => grid.removeAttribute("data-revealing"),
+        Math.ceil(cells.length / 7) * revealStep + revealDuration + 80,
+      );
+    }
+
+    attachTooltip(heatmap, grid, tooltip, days, countSingular, countPlural);
+
+    const total = `${countLabel(totalCount(days), countSingular, countPlural)} in the last 6 months`;
+    if (label) grid.setAttribute("aria-label", `${label}: ${total}`);
+    if (!summary) return;
+
+    const streak = await streakRequest;
+    const parts =
+      streak === null
+        ? [total]
+        : [
+            `${streak.toLocaleString("en-US")} day ${streakLabel} streak`,
+            total,
+          ];
+    summary.textContent = parts.join(" · ");
+    summary.dataset.visible = "true";
+  }
+
+  document
+    .querySelectorAll<HTMLElement>("[data-activity-heatmap]")
+    .forEach((heatmap) => void load(heatmap));
 </script>
 
 <style>
@@ -230,67 +275,156 @@ const totalLabel = source === "github" ? "contributions" : "plays";
   }
 
   .activity-source-label {
-    margin-bottom: 0.375rem;
+    margin-bottom: 0.5rem;
     color: var(--fg-tertiary);
     font-size: var(--text-small);
     font-weight: 400;
     letter-spacing: var(--body-tracking);
   }
 
-  .activity-heatmap {
-    display: block;
-    position: relative;
-    overflow-x: auto;
-    overflow-y: hidden;
+  .activity-source-label a {
+    color: inherit;
   }
 
-  .activity-heatmap :global(.activity-heatmap-ghost) {
+  .activity-source-label a:hover {
+    color: var(--accent);
+  }
+
+  .activity-heatmap {
+    position: relative;
+    --heat-stroke: rgba(27, 31, 36, 0.06);
+    --heat-0: #eeeeee;
+  }
+
+  .activity-heatmap[data-source="github"] {
+    --heat-1: #c6e48b;
+    --heat-2: #7bc96f;
+    --heat-3: #239a3b;
+    --heat-4: #196127;
+  }
+
+  .activity-heatmap[data-source="lastfm"] {
+    --heat-1: #ff9191;
+    --heat-2: #ff7777;
+    --heat-3: #ef4444;
+    --heat-4: #bf3636;
+  }
+
+  :global(html[data-theme="dark"]) .activity-heatmap {
+    --heat-stroke: rgba(240, 246, 252, 0.1);
+    --heat-0: #111111;
+  }
+
+  :global(html[data-theme="dark"]) .activity-heatmap[data-source="github"] {
+    --heat-1: #0e4429;
+    --heat-2: #006d32;
+    --heat-3: #26a641;
+    --heat-4: #39d353;
+  }
+
+  :global(html[data-theme="dark"]) .activity-heatmap[data-source="lastfm"] {
+    --heat-1: #ad3f3f;
+    --heat-2: #d64e4e;
+    --heat-3: #ff7272;
+    --heat-4: #ff8f8f;
+  }
+
+  .activity-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+    grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .activity-cell {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 2.5px;
+    background-color: var(--heat-0);
+    box-shadow: inset 0 0 0 1px var(--heat-stroke);
+    transition:
+      background-color var(--theme-fade) ease,
+      box-shadow var(--theme-fade) ease,
+      transform 0.16s ease-out,
+      filter 0.16s ease-out;
+  }
+
+  .activity-cell[data-level="1"] {
+    background-color: var(--heat-1);
+  }
+
+  .activity-cell[data-level="2"] {
+    background-color: var(--heat-2);
+  }
+
+  .activity-cell[data-level="3"] {
+    background-color: var(--heat-3);
+  }
+
+  .activity-cell[data-level="4"] {
+    background-color: var(--heat-4);
+  }
+
+  .activity-cell[data-empty="true"] {
+    visibility: hidden;
+  }
+
+  .activity-grid[data-revealing="true"] .activity-cell {
+    transition:
+      background-color 0.36s ease calc(var(--column, 0) * 14ms),
+      transform 0.16s ease-out,
+      filter 0.16s ease-out;
+  }
+
+  .activity-cell[data-active="true"] {
+    z-index: 1;
+    transform: scale(1.35);
+    filter: brightness(1.12) saturate(1.1);
+    box-shadow:
+      inset 0 0 0 1px var(--heat-stroke),
+      0 0 0 1.5px var(--bg);
+    transition:
+      background-color var(--theme-fade) ease,
+      box-shadow var(--theme-fade) ease,
+      transform 0.28s cubic-bezier(0.34, 1.7, 0.64, 1),
+      filter 0.16s ease-out;
+  }
+
+  .activity-tooltip {
     position: absolute;
     top: 0;
     left: 0;
+    z-index: 2;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: var(--text-small);
+    line-height: 1.5;
+    white-space: nowrap;
     pointer-events: none;
-    transition: opacity var(--crossfade) ease;
-  }
-
-  .activity-heatmap :global(.activity-heatmap-ghost[data-fading="true"]) {
     opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, calc(-100% - 4px));
+    transition:
+      opacity 0.12s ease,
+      visibility 0.12s ease,
+      transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color var(--theme-fade) ease,
+      border-color var(--theme-fade) ease,
+      color var(--theme-fade) ease;
   }
 
-  .activity-heatmap::-webkit-scrollbar {
-    height: 6px;
-  }
-
-  .activity-heatmap::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .activity-heatmap::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 3px;
-  }
-
-  .activity-heatmap::-webkit-scrollbar-thumb:hover {
-    background: var(--fg-tertiary);
-  }
-
-  .activity-heatmap img {
-    display: block;
-    width: 686px;
-    max-width: 100%;
-    height: auto;
-  }
-
-  .activity-heatmap-image {
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  .activity-heatmap-image[data-visible="true"] {
+  .activity-tooltip[data-visible="true"] {
     opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, calc(-100% - 8px));
   }
 
   .activity-summary {
-    margin-top: 0.375rem;
+    margin-top: 0.5rem;
     min-height: 1.65em;
     color: var(--fg-tertiary);
     font-size: var(--text-small);
@@ -306,14 +440,34 @@ const totalLabel = source === "github" ? "contributions" : "plays";
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .activity-heatmap-image,
-    .activity-heatmap :global(.activity-heatmap-ghost),
+    .activity-cell,
+    .activity-cell[data-active="true"] {
+      transform: none;
+      transition:
+        background-color var(--theme-fade) ease,
+        box-shadow var(--theme-fade) ease;
+    }
+
+    .activity-tooltip,
+    .activity-tooltip[data-visible="true"] {
+      transform: translate(-50%, calc(-100% - 8px));
+      transition: none;
+    }
+
     .activity-summary {
       transition: none;
     }
   }
 
   @media (max-width: 520px) {
+    .activity-grid {
+      gap: 2px;
+    }
+
+    .activity-cell {
+      border-radius: 2px;
+    }
+
     .activity-summary {
       min-height: 3.3em;
     }
