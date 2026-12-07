@@ -5,6 +5,13 @@ import GithubGraph from "@/components/GithubGraph.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
 import TopArtists from "@/components/TopArtists.astro";
 import { email, experience, projects, socials } from "@/data";
+import {
+  bodyFontCss,
+  bodyFontVariables,
+  bodyFonts,
+  defaultBodyFont,
+  isAstroFont,
+} from "@/lib/body-fonts";
 
 const sections = [
   { id: "experience", label: "What I do", entries: experience },
@@ -32,14 +39,26 @@ const person = {
 const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person)}</script>`;
 ---
 
-<html lang="en">
+<html lang="en" data-body-font={defaultBodyFont}>
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href={siteUrl} />
     <Font cssVariable="--font-chillax" preload={[{ weight: "700" }]} />
-    <Font cssVariable="--font-azeret-mono" preload={[{ weight: "400" }]} />
+    {
+      bodyFonts
+        .filter(isAstroFont)
+        .map((font) => (
+          <Font
+            cssVariable={font.cssVariable}
+            preload={
+              font.id === defaultBodyFont ? [{ weight: "400" }] : undefined
+            }
+          />
+        ))
+    }
+    <style is:inline set:html={bodyFontCss}></style>
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
@@ -55,7 +74,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@flambohh" />
     <Fragment set:html={personJsonLd} />
-    <script is:inline>
+    <script is:inline define:vars={{ bodyFontVariables }}>
       const stored = localStorage.getItem("theme");
       document.documentElement.dataset.theme =
         stored ??
@@ -66,7 +85,11 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       const primaryFamily = (cssVariable) =>
         rootStyle.getPropertyValue(cssVariable).split(",")[0];
       const heading = primaryFamily("--font-chillax");
-      const body = primaryFamily("--font-azeret-mono");
+      const storedFont = localStorage.getItem("body-font");
+      if (storedFont && Object.hasOwn(bodyFontVariables, storedFont)) {
+        root.dataset.bodyFont = storedFont;
+      }
+      const body = primaryFamily(bodyFontVariables[root.dataset.bodyFont]);
       const reveal = () => root.classList.remove("fonts-loading");
       root.classList.add("fonts-loading");
       Promise.all([
@@ -97,10 +120,25 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             Contact me: {email}
           </button>
         </div>
-        <div data-nosnippet>
+        <div class="masthead-controls" data-nosnippet>
           <button type="button" data-theme-toggle aria-label="Switch theme">
             [Dark]
           </button>
+          <label class="font-picker">
+            <span>Font:</span>
+            <select data-font-picker>
+              {
+                bodyFonts.map((font) => (
+                  <option
+                    value={font.id}
+                    selected={font.id === defaultBodyFont}
+                  >
+                    {font.label}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
         </div>
       </header>
 
@@ -164,6 +202,8 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     </main>
 
     <script>
+      import { arealFontUrl, defaultBodyFont } from "@/lib/body-fonts";
+
       const root = document.documentElement;
       const toggle = document.querySelector<HTMLButtonElement>(
         "[data-theme-toggle]",
@@ -200,6 +240,31 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       });
       syncToggle();
 
+      const picker = document.querySelector("[data-font-picker]");
+      if (picker instanceof HTMLSelectElement) {
+        picker.value = root.dataset.bodyFont ?? defaultBodyFont;
+        picker.addEventListener("change", () => {
+          root.dataset.bodyFont = picker.value;
+          localStorage.setItem("body-font", picker.value);
+        });
+
+        const arealOption = picker.querySelector<HTMLOptionElement>(
+          'option[value="areal"]',
+        );
+        fetch(arealFontUrl, { method: "HEAD" })
+          .then((response) => response.ok)
+          .catch(() => false)
+          .then((available) => {
+            if (available || !arealOption) return;
+            arealOption.disabled = true;
+            arealOption.textContent = "Areal (file not installed)";
+            if (picker.value !== "areal") return;
+            picker.value = defaultBodyFont;
+            root.dataset.bodyFont = defaultBodyFont;
+            localStorage.removeItem("body-font");
+          });
+      }
+
       const copyButton =
         document.querySelector<HTMLButtonElement>("[data-copy-email]");
       const copyLabel = copyButton?.textContent ?? "";
@@ -226,9 +291,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         --border: #e2e2e2;
         --accent: #15803d;
         --heading-font-family: var(--font-chillax);
-        --body-font-family: var(--font-azeret-mono);
-        /* Compensates for Azeret Mono's wide advance width. */
-        --body-tracking: -0.04em;
         /* Every theme-driven fade reads from these, so dev can slow them all
            at once — see the slow-motion override below. */
         --theme-fade: 0.2s;
@@ -383,6 +445,49 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       button:hover {
         color: var(--accent);
+      }
+
+      .masthead-controls {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.125rem;
+        flex-shrink: 0;
+      }
+
+      .font-picker {
+        display: flex;
+        align-items: baseline;
+        gap: 0.375em;
+        color: var(--fg-tertiary);
+        font-size: 0.8125rem;
+        cursor: pointer;
+      }
+
+      .font-picker select {
+        appearance: none;
+        field-sizing: content;
+        font: inherit;
+        letter-spacing: inherit;
+        color: var(--fg-secondary);
+        background: none;
+        border: none;
+        padding: 0;
+        text-align: right;
+        text-decoration: underline;
+        text-decoration-color: var(--fg-tertiary);
+        text-underline-offset: 3px;
+        cursor: pointer;
+        transition: color var(--theme-fade) ease;
+      }
+
+      .font-picker select:hover {
+        color: var(--accent);
+      }
+
+      .font-picker option {
+        color: var(--fg);
+        background: var(--bg);
       }
 
       .content-grid {
