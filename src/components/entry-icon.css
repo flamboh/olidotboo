@@ -5,8 +5,6 @@
   height: 1.125rem;
   border-radius: 4px;
   object-fit: cover;
-  box-shadow: 0 0 0 1px var(--border);
-  transition: box-shadow var(--theme-fade) ease;
 }
 
 .entry-icon--monogram {
@@ -19,4 +17,6 @@
   letter-spacing: normal;
   line-height: 1;
   text-transform: uppercase;
+  box-shadow: 0 0 0 1px var(--border);
+  transition: box-shadow var(--theme-fade) ease;
 }

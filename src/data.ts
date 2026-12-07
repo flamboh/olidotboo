@@ -14,9 +14,11 @@ import theStoningMp4 from "@/assets/design/the-stoning.mp4";
 import theStoning from "@/assets/design/the-stoning.png";
 import theStoningWebm from "@/assets/design/the-stoning.webm";
 import albumListeningClubIcon from "@/assets/icons/album-listening-club.png";
+import crescentIcon from "@/assets/icons/crescent.png";
 import githubIcon from "@/assets/icons/github.svg";
 import instagramIcon from "@/assets/icons/instagram.svg";
 import linkedinIcon from "@/assets/icons/linkedin.svg";
+import mailIcon from "@/assets/icons/mail.svg";
 import pleaseGodForbidIcon from "@/assets/icons/please-god-forbid.png";
 import quackhacksIcon from "@/assets/icons/quackhacks.svg";
 import t3CodeIcon from "@/assets/icons/t3-code.svg";
@@ -26,18 +28,32 @@ import twitterIcon from "@/assets/icons/twitter.svg";
 
 export const email = "hi@oli.boo";
 
+export const MailIcon = mailIcon;
+
 export const socials = [
-  { label: "Twitter", href: "https://x.com/flambohh", Icon: twitterIcon },
-  { label: "GitHub", href: "https://github.com/flamboh", Icon: githubIcon },
+  {
+    label: "Twitter",
+    href: "https://x.com/flambohh",
+    Icon: twitterIcon,
+    color: "#1d9bf0",
+  },
+  {
+    label: "GitHub",
+    href: "https://github.com/flamboh",
+    Icon: githubIcon,
+    color: "currentColor",
+  },
   {
     label: "Instagram",
     href: "https://instagram.com/flamb0h",
     Icon: instagramIcon,
+    color: "#e4405f",
   },
   {
     label: "LinkedIn",
     href: "https://linkedin.com/in/oliboo",
     Icon: linkedinIcon,
+    color: "#0a66c2",
   },
 ];
 
@@ -48,7 +64,11 @@ export interface Mention {
 }
 
 export const mentions = {
-  crescent: { name: "Crescent" },
+  crescent: {
+    name: "Crescent",
+    href: "https://crescent.app",
+    icon: crescentIcon,
+  },
   t3Code: {
     name: "T3 Code",
     href: "https://github.com/pingdotgg/t3code",
@@ -64,6 +84,11 @@ export const mentions = {
     name: "Album Listening Club",
     href: "https://uoalbum.club",
     icon: albumListeningClubIcon,
+  },
+  tagium: {
+    name: "tagium",
+    href: "https://tagium.app/",
+    icon: tagiumIcon,
   },
 } satisfies Record<string, Mention>;
 
@@ -82,6 +107,8 @@ export interface Entry {
 export const experience: Entry[] = [
   {
     title: mentions.crescent.name,
+    href: mentions.crescent.href,
+    icon: mentions.crescent.icon,
     roles: [{ title: "Member of Technical Staff" }],
   },
   {
@@ -128,9 +155,9 @@ export const works: Work[] = [
     descriptionLink: { text: mentions.juno.name, href: mentions.juno.href },
   },
   {
-    title: "tagium",
-    href: "https://tagium.app/",
-    icon: tagiumIcon,
+    title: mentions.tagium.name,
+    href: mentions.tagium.href,
+    icon: mentions.tagium.icon,
     image: tagium,
     description: "Save tracks you love and update metadata all in the browser.",
   },

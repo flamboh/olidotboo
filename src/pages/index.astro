@@ -6,7 +6,7 @@ import GithubGraph from "@/components/GithubGraph.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
 import Mention from "@/components/Mention.astro";
 import TopArtists from "@/components/TopArtists.astro";
-import { email, experience, mentions, socials } from "@/data";
+import { email, experience, MailIcon, mentions, socials } from "@/data";
 import {
   bodyFontCss,
   bodyFontVariables,
@@ -136,19 +136,25 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             >{mentions.juno.name}</a
           >
           <Mention {...mentions.pleaseGodForbid} /> and
-          <Mention {...mentions.albumListeningClub} />.
+          <Mention {...mentions.tagium} />.
         </p>
         <p>
           You can reach me by
           <button
-            class="copy-email"
+            class="mention copy-email"
             type="button"
             title={email}
             data-copy-email
             data-email={email}
-            >email<span class="copy-status" role="status" data-copy-status
-            ></span></button
-          >, or find me on
+          >
+            {
+              [
+                <span class="copy-status" role="status" data-copy-status />,
+                <MailIcon class="social-icon" aria-hidden="true" />,
+                "email",
+              ]
+            }
+          </button>, or find me on
           {
             socials.map((social, index) => [
               index === socials.length - 1 ? "and " : "",
@@ -163,7 +169,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
                     class="social-icon"
                     width={16}
                     height={16}
-                    fill="currentColor"
+                    fill={social.color}
                     aria-hidden="true"
                   />,
                   social.label,
@@ -334,11 +340,11 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       html[data-theme="dark"] {
         color-scheme: dark;
-        --bg: #000000;
+        --bg: #141414;
         --fg: #f7f7f7;
         --fg-secondary: #a3a3a3;
-        --fg-tertiary: #7a7a7a;
-        --border: #1e1e1e;
+        --fg-tertiary: #858585;
+        --border: #2a2a2a;
         --accent: #4ade80;
       }
 
@@ -406,7 +412,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         color: var(--fg);
         text-decoration: underline;
         text-decoration-color: var(--fg-tertiary);
-        text-underline-offset: 3px;
+        text-underline-offset: 0.3em;
         transition: var(--theme-fade) ease;
         transition-property: color, text-decoration-color;
       }
@@ -476,14 +482,20 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       .mention .entry-icon {
         flex-shrink: 0;
-        transform: translateY(0.15em);
+        width: 1.1em;
+        height: 1.1em;
+        transform: translateY(0.19em);
       }
 
       .social-icon {
         flex-shrink: 0;
         width: 1em;
         height: 1em;
-        transform: translateY(0.125em);
+        transform: translateY(0.14em);
+      }
+
+      .copy-email .social-icon {
+        color: var(--fg-secondary);
       }
 
       .copy-email {
@@ -491,7 +503,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         color: var(--fg);
         text-decoration: underline;
         text-decoration-color: var(--fg-tertiary);
-        text-underline-offset: 3px;
+        text-underline-offset: 0.3em;
         transition: var(--theme-fade) ease;
         transition-property: color, text-decoration-color;
       }
@@ -553,7 +565,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         text-align: right;
         text-decoration: underline;
         text-decoration-color: var(--fg-tertiary);
-        text-underline-offset: 3px;
+        text-underline-offset: 0.3em;
         cursor: pointer;
         transition: color var(--theme-fade) ease;
       }
