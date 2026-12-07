@@ -293,14 +293,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         --heading-font-family: var(--font-chillax);
         --text-small: 0.8125rem;
         --section-gap: 3.25rem;
-        /* Every theme-driven fade reads from these, so dev can slow them all
-           at once — see the slow-motion override below. */
         --theme-fade: 0.2s;
         --crossfade: 0.2s;
       }
 
-      /* Slow motion for eyeballing the theme transition: add data-slowmo to
-         the <html> element in devtools. */
       html[data-slowmo] {
         --theme-fade: 2s;
         --crossfade: 2s;
