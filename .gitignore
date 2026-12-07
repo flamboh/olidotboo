@@ -26,5 +26,3 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
-
-public/fonts/areal/

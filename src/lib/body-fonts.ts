@@ -66,7 +66,7 @@ export const bodyFontVariables = Object.fromEntries(
   bodyFonts.map((font) => [font.id, font.cssVariable]),
 );
 
-export const arealFontUrl = "/fonts/areal/ABCArealSuperfamilyVariable.woff2";
+export const arealFontUrl = "/fonts/areal.woff2";
 
 export const bodyFontCss = [
   `@font-face { font-family: "Areal"; src: url("${arealFontUrl}") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }`,

@@ -6,4 +6,5 @@
   "main": "@astrojs/cloudflare/entrypoints/server",
   "workers_dev": true,
   "routes": ["oli.boo/*", "www.oli.boo/*"],
+  "r2_buckets": [{ "binding": "FONTS", "bucket_name": "olidotboo-fonts" }],
 }
