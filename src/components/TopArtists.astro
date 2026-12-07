@@ -546,7 +546,7 @@ const dropdowns = [
 
 <style>
   .top-artists {
-    margin-top: 1.25rem;
+    margin-top: 2rem;
   }
 
   /* Bottom-aligned so the trigger's own border picks up exactly where the
@@ -571,7 +571,7 @@ const dropdowns = [
   .dropdown {
     position: relative;
     width: calc(var(--dropdown-width) + 0.625rem);
-    font-size: 0.75rem;
+    font-size: var(--text-small);
   }
 
   .dropdown-trigger {
@@ -687,7 +687,7 @@ const dropdowns = [
   .top-artists :global(.artist-count) {
     margin-top: 0.125rem;
     color: var(--fg-tertiary);
-    font-size: 0.75rem;
+    font-size: var(--text-small);
     font-variant-numeric: tabular-nums;
   }
 
@@ -700,7 +700,7 @@ const dropdowns = [
     grid-area: 1 / 1;
     place-self: center;
     color: var(--fg-tertiary);
-    font-size: 0.75rem;
+    font-size: var(--text-small);
   }
 
   @media (prefers-reduced-motion: reduce) {

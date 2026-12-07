@@ -292,7 +292,7 @@
   align-items: center;
   justify-content: space-between;
   padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
 }
 
 .design-lightbox-counter {
@@ -304,7 +304,7 @@
 
 .design-lightbox-button {
   padding: 0.25rem 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--fg-secondary);
 }
 
@@ -384,7 +384,7 @@
 }
 
 .design-lightbox-description {
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--fg-secondary);
   text-wrap: pretty;
 }
