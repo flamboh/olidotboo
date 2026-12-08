@@ -259,7 +259,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const emptyPress = useRef<{ x: number; y: number } | null>(null);
   const opening = useRef(false);
   const closeQueued = useRef(false);
-  const [open, setOpen] = useState(false);
   const openingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const finishOpening = () => {
@@ -267,8 +266,27 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     opening.current = false;
     if (!closeQueued.current) return false;
     closeQueued.current = false;
-    setOpen(false);
+    lightbox.close();
     return true;
+  };
+
+  const startOpening = () => {
+    opening.current = true;
+    closeQueued.current = false;
+    clearTimeout(openingTimer.current);
+    openingTimer.current = setTimeout(finishOpening, 900);
+  };
+
+  const queueEscape = (grid: HTMLElement | null) => {
+    if (!grid) return;
+    const hold = (event: KeyboardEvent) => {
+      if (!opening.current || event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeQueued.current = true;
+    };
+    document.addEventListener("keydown", hold, true);
+    return () => document.removeEventListener("keydown", hold, true);
   };
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
@@ -290,6 +308,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     );
 
   const openWork = (id: string) => {
+    startOpening();
     activeId.current = id;
     activeIndex.current = works.findIndex((work) => work.id === id);
     pendingSeek.current = gridVideo(id)?.currentTime ?? null;
@@ -308,17 +327,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   return (
     <Lightbox.Root
       handle={lightbox}
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          opening.current = true;
-          closeQueued.current = false;
-          clearTimeout(openingTimer.current);
-          openingTimer.current = setTimeout(finishOpening, 900);
-          setOpen(true);
-        } else if (opening.current) closeQueued.current = true;
-        else setOpen(false);
-      }}
       loop
       viewTransition="spring"
       morphTo="closest"
@@ -351,7 +359,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         if (target && time !== null) await whenSeeked(target, time, 400);
       }}
       onOpenChangeComplete={(opened) => {
-        if (!opened) return;
+        if (!opened) {
+          if (!prefersReducedMotion()) {
+            gridVideo(activeId.current)
+              ?.play()
+              .catch(() => {});
+          }
+          return;
+        }
         if (finishOpening()) return;
         const target = activeLightboxVideo();
         if (target && pendingSeek.current !== null) {
@@ -366,6 +381,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         const target = destination?.querySelector("video");
         const source = gridVideo(activeId.current);
         if (target && source && hasMetadata(target)) {
+          source.pause();
           source.currentTime = target.currentTime;
         }
       }}
@@ -375,7 +391,13 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           className="design-grid"
           ref={(grid) => {
             gridRef.current = grid;
-            if (grid) return preloadWhenIdle(works);
+            if (!grid) return;
+            const stopPreload = preloadWhenIdle(works);
+            const stopEscape = queueEscape(grid);
+            return () => {
+              stopPreload?.();
+              stopEscape?.();
+            };
           }}
           style={
             {
@@ -497,6 +519,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               ? { x: event.clientX, y: event.clientY }
               : null;
           }}
+          onClickCapture={(event) => {
+            if (!opening.current) return;
+            if (!(event.target as Element).closest(".design-lightbox-close"))
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeQueued.current = true;
+          }}
           onClick={(event) => {
             const start = emptyPress.current;
             emptyPress.current = null;
@@ -505,7 +535,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               event.clientX - start.x,
               event.clientY - start.y,
             );
-            if (moved < 10) lightbox.close();
+            if (moved >= 10) return;
+            if (opening.current) closeQueued.current = true;
+            else lightbox.close();
           }}
         >
           <Lightbox.Slides
@@ -565,7 +597,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             <Lightbox.Counter className="design-lightbox-counter">
               {({ current, total }) => `${current} / ${total}`}
             </Lightbox.Counter>
-            <Lightbox.Close className="design-lightbox-button">
+            <Lightbox.Close className="design-lightbox-button design-lightbox-close">
               Close
             </Lightbox.Close>
           </div>
