@@ -106,6 +106,12 @@ export const mentions = {
     href: "https://tagium.app/",
     icon: tagiumIcon,
   },
+  uoregon: {
+    name: site.mentions.uoregon,
+    blurb: site.blurbs.uoregon,
+    href: "https://www.uoregon.edu",
+    icon: oregonIcon,
+  },
 } satisfies Record<string, Mention>;
 
 export const introTokens = [...Object.keys(mentions), "email", "internet"];

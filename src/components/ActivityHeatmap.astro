@@ -144,7 +144,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       active?.removeAttribute("data-active");
       active = cell;
       cell.dataset.active = "true";
-      tooltip.textContent = `${countLabel(day.count, singular, plural)} · ${formatActivityDate(day.date)}`;
+      tooltip.textContent = `${countLabel(day.count, singular, plural)} on ${formatActivityDate(day.date)}`;
 
       const half = tooltip.offsetWidth / 2;
       const centre = cell.offsetLeft + cell.offsetWidth / 2;
@@ -249,14 +249,10 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     if (!summary) return;
 
     const streak = await streakRequest;
-    const parts =
+    summary.textContent =
       streak === null
-        ? [total]
-        : [
-            `${streak.toLocaleString("en-US")} day ${streakLabel} streak`,
-            total,
-          ];
-    summary.textContent = parts.join(" · ");
+        ? `${total}.`
+        : `${streak.toLocaleString("en-US")} day ${streakLabel} streak with ${total}.`;
     summary.dataset.visible = "true";
   }
 
