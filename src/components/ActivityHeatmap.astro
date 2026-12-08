@@ -408,7 +408,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     const respawn = () => {
       popped.clear();
       delete heatmap.dataset.gone;
-      setTimeout(() => delete heatmap.dataset.shaking, 400);
       dated.forEach((cell) => {
         delete cell.dataset.popped;
         if (still.matches) return;
@@ -432,6 +431,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       if (mourning || !gone) return;
       if (dated.some((cell) => !cell.dataset.popped)) return;
       mourning = true;
+      delete heatmap.dataset.shaking;
       heatmap.dataset.gone = "true";
       setTimeout(() => (heatmap.dataset.shaking = "true"), mournDuration);
       setTimeout(respawn, mournDuration + shakeDuration);
