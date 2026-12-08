@@ -181,7 +181,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     const hide = () => {
       if (!active) return;
       active.removeAttribute("data-active");
-      active.removeAttribute("data-face");
       active = null;
       tooltip.removeAttribute("data-visible");
       reset = setTimeout(() => {
@@ -197,17 +196,12 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
       clearTimeout(reset);
       active?.removeAttribute("data-active");
-      active?.removeAttribute("data-face");
       active = cell;
-      const face = Math.random() < 0.01;
-      if (face) cell.dataset.face = "true";
-      const shape = face
-        ? shapes[0]
-        : shapes[Math.floor(Math.random() * shapes.length)];
+      const shape = shapes[Math.floor(Math.random() * shapes.length)];
       cell.style.setProperty("--shape", `polygon(${shape})`);
       cell.style.setProperty(
         "--turn",
-        face ? "0deg" : `${Math.round(Math.random() * 50 - 25)}deg`,
+        `${Math.round(Math.random() * 50 - 25)}deg`,
       );
       cell.dataset.active = "true";
       tooltip.textContent = `${countLabel(day.count, singular, plural)} on ${formatActivityDate(day.date)}`;
@@ -559,48 +553,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       filter 0.16s ease-out;
   }
 
-  .activity-cell[data-face="true"]::after {
-    content: ":D";
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    rotate: 90deg;
-    color: var(--bg);
-    pointer-events: none;
-    font-family: var(--heading-font-family);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: normal;
-  }
-
-  .activity-cell[data-active="true"][data-face="true"]::before {
-    border-radius: 50%;
-    clip-path: none;
-    transform: scale(2);
-  }
-
-  .activity-cell[data-level="0"][data-face="true"]::after {
-    color: var(--fg-secondary);
-  }
-
-  .activity-cell[data-active="true"][data-face="true"]::after {
-    transform: scale(2);
-    animation: activity-face 0.9s ease-in-out 0.28s infinite;
-  }
-
-  @keyframes activity-face {
-    0%,
-    100% {
-      transform: scale(2) rotate(-12deg);
-    }
-
-    50% {
-      transform: scale(2) rotate(12deg);
-    }
-  }
-
   .activity-gone {
     position: absolute;
     inset: 0;
@@ -841,10 +793,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
     .activity-cell[data-active="true"]::before {
       transform: scale(1.4);
-    }
-
-    .activity-cell[data-active="true"][data-face="true"]::after {
-      animation: none;
     }
 
     .activity-heatmap[data-shaking="true"] .activity-gone span {
