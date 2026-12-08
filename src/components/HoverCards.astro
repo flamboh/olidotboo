@@ -19,7 +19,7 @@ const cards = [
   ...experience.flatMap((entry) =>
     entry.roles.map((role, index) => ({
       id: `role-${entry.key}-${index}`,
-      icon: entry.icon,
+      icon: undefined,
       title: role.title,
       blurb: role.description,
     })),

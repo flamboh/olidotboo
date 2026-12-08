@@ -42,7 +42,7 @@
         {
           "title": "Contributor",
           "period": "Now",
-          "description": "Making the agentic development environment more comfortable."
+          "description": "Maximizing comfort for the best agentic development environment."
         }
       ]
     },
@@ -98,7 +98,7 @@
   "internetLabel": "internet",
   "blurbs": {
     "crescent": "Banking built to amplify nonprofits and businesses.",
-    "t3Code": "An open-source control plane for coding agents.",
+    "t3Code": "The open-source control plane for coding agents.",
     "juno": "The artist behind please god forbid.",
     "pleaseGodForbid": "An interactive puzzle site built for Juno's album rollout.",
     "albumListeningClub": "Social music discovery and live events at the University of Oregon.",
@@ -106,7 +106,7 @@
     "internet": "Places I post",
     "email": "Click to copy",
     "emailCopied": "Copied",
-    "quackhacks": "Oregon's flagship hackathon, run by students every year.",
+    "quackhacks": "Oregon's flagship hackathon with hundreds of attendees.",
     "onrg": "A University of Oregon lab that measures the internet."
   }
 }
