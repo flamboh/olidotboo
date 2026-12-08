@@ -23,6 +23,10 @@ const endpoint = `https://heat.oli.boo/${source}/${encodedUsername}`;
 const sourceName = source === "github" ? "GitHub" : "Last.fm";
 const countSingular = source === "github" ? "contribution" : "play";
 const countPlural = source === "github" ? "contributions" : "plays";
+const goneMessage =
+  source === "github"
+    ? "All my effort, how could you..."
+    : "I forgot what music sounds like.";
 const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 ---
 
@@ -64,7 +68,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     <span class="activity-tooltip" data-activity-tooltip aria-hidden="true"
     ></span>
     <p class="activity-gone" data-activity-gone aria-live="polite">
-      <span>All my effort, how could you...</span>
+      <span>{goneMessage}</span>
     </p>
   </div>
   <p class="activity-summary" data-activity-summary></p>
