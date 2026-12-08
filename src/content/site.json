@@ -5,7 +5,7 @@
     "Hii, I'm Oliver!",
     "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world – like {juno} {pleaseGodForbid} and {tagium}.",
     "I'm also graduating from the University of Oregon in June!",
-    "You can reach me by {email}, or find me on {socials}."
+    "You can reach me by {email}, or find me on the {internet}."
   ],
   "emailLabel": "email",
   "labels": {
@@ -32,7 +32,8 @@
       "roles": [
         {
           "title": "Member of Technical Staff",
-          "period": "Now"
+          "period": "Now",
+          "description": "Designing and building agent experiences."
         }
       ]
     },
@@ -40,7 +41,8 @@
       "roles": [
         {
           "title": "Contributor",
-          "period": "Now"
+          "period": "Now",
+          "description": "Making the agentic development environment more comfortable."
         }
       ]
     },
@@ -49,11 +51,13 @@
       "roles": [
         {
           "title": "Director of Finance",
-          "period": "Now"
+          "period": "Now",
+          "description": "Managing the budget and sponsors for Oregon's hackathon."
         },
         {
           "title": "Tech Team",
-          "period": "Earlier"
+          "period": "Earlier",
+          "description": "Built the event websites."
         }
       ]
     },
@@ -62,7 +66,8 @@
       "roles": [
         {
           "title": "Undergraduate Researcher",
-          "period": "Now"
+          "period": "Now",
+          "description": "Researching large-scale network telemetry."
         }
       ]
     }
@@ -89,5 +94,15 @@
       "title": "T3 Code Embed Image",
       "description": "A custom Open Graph image contributed to T3 Code."
     }
+  },
+  "internetLabel": "internet",
+  "blurbs": {
+    "crescent": "Business banking with high interest. I work on design and agent experiences there.",
+    "t3Code": "An open-source control plane for coding agents.",
+    "juno": "The artist behind please god forbid.",
+    "pleaseGodForbid": "An interactive puzzle site built for Juno's album rollout.",
+    "albumListeningClub": "Social music discovery and live events at the University of Oregon.",
+    "tagium": "Save tracks you love and fix their metadata, all in the browser.",
+    "internet": "Places I post"
   }
 }

@@ -170,6 +170,16 @@ html[data-gallery="overlay"] .design-tile-label {
   transition: opacity 0.18s ease;
 }
 
+html[data-gallery="overlay"] .design-tile-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-gallery="overlay"] .design-tile-label .entry-icon {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
 html[data-gallery="overlay"] .design-tile:hover .design-tile-label,
 html[data-gallery="overlay"] .design-tile:focus-visible .design-tile-label {
   opacity: 1;

@@ -489,7 +489,7 @@ function buildBar() {
   insertRow.appendChild(document.createTextNode("Insert"));
   for (const template of chipTemplates()) {
     const name = template.dataset.token!;
-    const label = name === "socials" ? name : valueOf(template);
+    const label = name === "internet" ? name : valueOf(template);
     insertRow.appendChild(button(`[${label}]`, () => insertToken(name)));
   }
   const statusRow = document.createElement("div");
