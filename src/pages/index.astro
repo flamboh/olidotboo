@@ -492,6 +492,12 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       .role[data-card] {
         cursor: default;
+        transition: color var(--theme-fade) ease;
+      }
+
+      .role[data-card]:hover,
+      .role[data-card]:focus-visible {
+        color: var(--fg);
       }
 
       .roles li + li .role {
