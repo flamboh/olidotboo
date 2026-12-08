@@ -257,6 +257,19 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const activeIndex = useRef(0);
   const pendingSeek = useRef<number | null>(null);
   const emptyPress = useRef<{ x: number; y: number } | null>(null);
+  const opening = useRef(false);
+  const closeQueued = useRef(false);
+  const [open, setOpen] = useState(false);
+  const openingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const finishOpening = () => {
+    clearTimeout(openingTimer.current);
+    opening.current = false;
+    if (!closeQueued.current) return false;
+    closeQueued.current = false;
+    setOpen(false);
+    return true;
+  };
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
   const hiddenWorks = works.slice(layout.tiles.length);
@@ -295,6 +308,17 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   return (
     <Lightbox.Root
       handle={lightbox}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          opening.current = true;
+          closeQueued.current = false;
+          clearTimeout(openingTimer.current);
+          openingTimer.current = setTimeout(finishOpening, 900);
+          setOpen(true);
+        } else if (opening.current) closeQueued.current = true;
+        else setOpen(false);
+      }}
       loop
       viewTransition="spring"
       morphTo="closest"
@@ -326,8 +350,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         pendingSeek.current = null;
         if (target && time !== null) await whenSeeked(target, time, 400);
       }}
-      onOpenChangeComplete={(open) => {
-        if (!open) return;
+      onOpenChangeComplete={(opened) => {
+        if (!opened) return;
+        if (finishOpening()) return;
         const target = activeLightboxVideo();
         if (target && pendingSeek.current !== null) {
           seekWhenReady(target, pendingSeek.current);
@@ -376,13 +401,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                     ? `Open ${work.title} and ${overflow.length} more`
                     : `Open ${work.title}`
                 }
-                crossfade={
-                  overflow.length > 0
-                    ? "both"
-                    : work.video
-                      ? "close"
-                      : undefined
-                }
+                crossfade={overflow.length > 0 ? "both" : undefined}
                 onClick={() => openWork(work.id)}
                 onPointerEnter={() => preloadFullImage(work.image)}
                 onFocus={() => preloadFullImage(work.image)}
