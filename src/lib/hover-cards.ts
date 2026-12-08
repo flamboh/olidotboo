@@ -103,7 +103,9 @@ function open(trigger: HTMLElement) {
   close();
   card.hidden = false;
   fit(card);
-  const stop = autoUpdate(trigger, card, () => place(trigger, card));
+  const stop = autoUpdate(trigger, card, () => place(trigger, card), {
+    animationFrame: true,
+  });
   active = { trigger, card, stop };
   if (trigger.hasAttribute("aria-expanded")) {
     trigger.setAttribute("aria-expanded", "true");
@@ -188,14 +190,20 @@ async function copyText(text: string) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    const field = document.createElement("textarea");
-    field.value = text;
-    field.style.position = "fixed";
-    field.style.opacity = "0";
-    document.body.appendChild(field);
-    field.select();
+    const holder = document.createElement("span");
+    holder.textContent = text;
+    holder.style.position = "fixed";
+    holder.style.opacity = "0";
+    holder.style.userSelect = "text";
+    document.body.appendChild(holder);
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(holder);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
     const copied = document.execCommand("copy");
-    field.remove();
+    selection?.removeAllRanges();
+    holder.remove();
     return copied;
   }
 }
