@@ -72,8 +72,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       aria-atomic="true"
     >
     </p>
-    <button class="activity-restore" type="button" data-activity-restore hidden
-    ></button>
   </div>
 </div>
 
@@ -204,6 +202,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     const hide = () => {
       if (!active) return;
       active.removeAttribute("data-active");
+      active.removeAttribute("data-face");
       active = null;
       tooltip.removeAttribute("data-visible");
       reset = setTimeout(() => {
@@ -219,7 +218,15 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
       clearTimeout(reset);
       active?.removeAttribute("data-active");
+      active?.removeAttribute("data-face");
       active = cell;
+      if (Math.random() < 0.01) {
+        cell.style.setProperty(
+          "--face",
+          getComputedStyle(cell).backgroundColor,
+        );
+        cell.dataset.face = "true";
+      }
       const shape = shapes[Math.floor(Math.random() * shapes.length)];
       cell.style.setProperty("--shape", `polygon(${shape})`);
       cell.style.setProperty(
@@ -245,29 +252,40 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
         ? target
         : null;
 
+    let sweeping = false;
+    const popAt = (cell: HTMLElement) => {
+      if (!days[Number(cell.dataset.index)]) return;
+      hide();
+      pop(cell);
+    };
+
+    grid.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      const cell = cellFrom(event.target);
+      if (!cell) return;
+      event.preventDefault();
+      sweeping = true;
+      popAt(cell);
+    });
+    window.addEventListener("pointerup", () => (sweeping = false));
+    window.addEventListener("pointercancel", () => (sweeping = false));
     grid.addEventListener("pointerover", (event) => {
       if (event.pointerType === "touch") return;
       const cell = cellFrom(event.target);
-      if (cell) show(cell);
+      if (!cell) return;
+      if (sweeping && event.buttons & 1) popAt(cell);
+      else show(cell);
     });
     grid.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "touch") hide();
     });
     grid.addEventListener("click", (event) => {
+      if (!(event instanceof PointerEvent) || event.pointerType !== "touch")
+        return;
       const cell = cellFrom(event.target);
-      if (!cell) {
-        hide();
-        return;
-      }
-      const touch =
-        event instanceof PointerEvent && event.pointerType === "touch";
-      if (touch && cell !== active) {
-        show(cell);
-        return;
-      }
-      if (!days[Number(cell.dataset.index)]) return;
-      hide();
-      pop(cell);
+      if (!cell) hide();
+      else if (cell === active) popAt(cell);
+      else show(cell);
     });
     document.addEventListener("pointerdown", (event) => {
       if (event.target instanceof Node && grid.contains(event.target)) return;
@@ -338,20 +356,10 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
     const source = heatmap.dataset.source ?? "";
     const popped = readPopped(source);
-    const restore = heatmap.parentElement?.querySelector<HTMLButtonElement>(
-      "[data-activity-restore]",
-    );
-    const syncRestore = () => {
-      if (!restore) return;
-      const count = [...cells].filter((cell) => cell.dataset.popped).length;
-      restore.hidden = count === 0;
-      restore.textContent = `Put ${count.toLocaleString("en-US")} back`;
-    };
     cells.forEach((cell, index) => {
       const day = days[index];
       if (day && popped.has(day.date)) cell.dataset.popped = "true";
     });
-    syncRestore();
 
     const pop = (cell: HTMLElement) => {
       const day = days[Number(cell.dataset.index)];
@@ -359,7 +367,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       cell.dataset.popped = "true";
       popped.add(day.date);
       writePopped(source, popped);
-      syncRestore();
       if (still.matches) return;
       burst(heatmap, cell);
       cell.animate(
@@ -370,29 +377,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
         { duration: 160, easing: "ease-out" },
       );
     };
-
-    restore?.addEventListener("click", () => {
-      popped.clear();
-      writePopped(source, popped);
-      cells.forEach((cell) => {
-        if (!cell.dataset.popped) return;
-        delete cell.dataset.popped;
-        if (still.matches) return;
-        cell.animate(
-          [
-            { transform: "scale(0)", opacity: 0 },
-            { transform: "scale(1)", opacity: 1 },
-          ],
-          {
-            duration: 320,
-            delay: Number(cell.style.getPropertyValue("--column")) * 12,
-            easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-            fill: "backwards",
-          },
-        );
-      });
-      syncRestore();
-    });
 
     attachTooltip(
       heatmap,
@@ -513,12 +497,34 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       0% 33%
     );
     cursor: pointer;
+    user-select: none;
     transition:
       background-color var(--theme-fade) ease,
       box-shadow var(--theme-fade) ease,
       clip-path 0.2s ease-out,
       transform 0.16s ease-out,
       filter 0.16s ease-out;
+  }
+
+  .activity-cell[data-active="true"][data-face="true"] {
+    clip-path: none;
+    background-color: transparent;
+    box-shadow: none;
+    transform: scale(1.7);
+  }
+
+  .activity-cell[data-face="true"]::after {
+    content: ":D";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--face);
+    font-family: var(--heading-font-family);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: normal;
   }
 
   .activity-cell[data-popped="true"] {
@@ -604,21 +610,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     justify-content: space-between;
     gap: 1rem;
     margin-top: 0.5rem;
-  }
-
-  .activity-restore {
-    flex-shrink: 0;
-    color: var(--fg-tertiary);
-    font-size: var(--text-small);
-    line-height: 1.65;
-    text-decoration: underline;
-    text-decoration-color: var(--border);
-    text-underline-offset: 0.3em;
-  }
-
-  .activity-restore:hover {
-    color: var(--accent);
-    text-decoration-color: var(--accent);
   }
 
   .activity-summary {
