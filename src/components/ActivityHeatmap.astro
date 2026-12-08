@@ -576,7 +576,13 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
   }
 
   .activity-cell[data-active="true"][data-face="true"]::before {
+    border-radius: 50%;
+    clip-path: none;
     transform: scale(2);
+  }
+
+  .activity-cell[data-level="0"][data-face="true"]::after {
+    color: var(--fg-secondary);
   }
 
   .activity-cell[data-active="true"][data-face="true"]::after {
