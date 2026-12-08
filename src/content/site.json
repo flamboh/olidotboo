@@ -2,8 +2,9 @@
   "name": "Oliver Boorstein",
   "pronouns": "he/they",
   "intro": [
-    "Hii I'm Oliver!",
-    "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world like {juno} {pleaseGodForbid} and {tagium}.",
+    "Hii, I'm Oliver!",
+    "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world – like {juno} {pleaseGodForbid} and {tagium}.",
+    "I'm also graduating from the University of Oregon in June!",
     "You can reach me by {email}, or find me on {socials}."
   ],
   "emailLabel": "email",
@@ -51,7 +52,7 @@
           "period": "Now"
         },
         {
-          "title": "Software Engineer",
+          "title": "Tech Team",
           "period": "Earlier"
         }
       ]
