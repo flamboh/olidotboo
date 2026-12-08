@@ -125,7 +125,9 @@ function autoplayWhenVisible(
   const observer = new IntersectionObserver(([entry]) => {
     if (entry?.isIntersecting) {
       loadSeekableSource(video, source)
-        .then(() => video.play())
+        .then(() => {
+          if (video.dataset.held === undefined) return video.play();
+        })
         .catch(() => {});
     } else video.pause();
   });
@@ -286,9 +288,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       closeQueued.current = true;
     };
     const holdClick = (event: PointerEvent) => {
-      if (!opening.current || event.target !== document.documentElement) return;
+      if (!opening.current || !(event.target instanceof Element)) return;
       const content = document.querySelector("[data-ramka-content]");
-      if (!content) return;
+      if (content?.contains(event.target)) return;
+      if (event.target.closest(".design-tile")) return;
+      if (!content) {
+        closeQueued.current = true;
+        return;
+      }
       const under = (element: Element) => {
         const box = element.getBoundingClientRect();
         return (
@@ -316,25 +323,36 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
 
   const resumeAfterClose = (video: HTMLVideoElement) => {
     const started = performance.now();
+    let seen = false;
+    video.dataset.held = "";
     const check = () => {
       const elapsed = performance.now() - started;
-      const morphing = document
-        .getAnimations()
-        .some((animation) =>
-          (
-            animation.effect as KeyframeEffect | null
-          )?.pseudoElement?.startsWith("::view-transition"),
-        );
-      if ((morphing || elapsed < 250) && elapsed < 4000) {
+      const morphing =
+        Boolean(
+          (document as Document & { activeViewTransition?: unknown })
+            .activeViewTransition,
+        ) ||
+        document
+          .getAnimations()
+          .some((animation) =>
+            (
+              animation.effect as KeyframeEffect | null
+            )?.pseudoElement?.startsWith("::view-transition"),
+          );
+      seen ||= morphing;
+      const waiting = seen ? morphing : elapsed < 700;
+      if (waiting && elapsed < 6000) {
         requestAnimationFrame(check);
         return;
       }
+      delete video.dataset.held;
       const box = video.getBoundingClientRect();
       const visible = box.bottom > 0 && box.top < window.innerHeight;
       if (visible && !prefersReducedMotion()) video.play().catch(() => {});
     };
     requestAnimationFrame(check);
   };
+
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
   const hiddenWorks = works.slice(layout.tiles.length);
