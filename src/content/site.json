@@ -3,7 +3,7 @@
   "pronouns": "he/they",
   "intro": [
     "Hii, I'm Oliver!",
-    "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world – like {juno} {pleaseGodForbid} and {tagium}.",
+    "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world – like {juno}'s {pleaseGodForbid} and {tagium}.",
     "I'm also graduating from the University of Oregon in June!",
     "You can reach me by {email}, or find me on the {internet}."
   ],
@@ -16,7 +16,7 @@
   "mentions": {
     "crescent": "Crescent",
     "t3Code": "T3 Code",
-    "juno": "Juno's",
+    "juno": "Juno",
     "pleaseGodForbid": "please god forbid",
     "albumListeningClub": "Album Listening Club",
     "tagium": "tagium"
@@ -97,12 +97,13 @@
   },
   "internetLabel": "internet",
   "blurbs": {
-    "crescent": "Business banking with high interest. I work on design and agent experiences there.",
+    "crescent": "Banking built to amplify nonprofits and businesses.",
     "t3Code": "An open-source control plane for coding agents.",
     "juno": "The artist behind please god forbid.",
     "pleaseGodForbid": "An interactive puzzle site built for Juno's album rollout.",
     "albumListeningClub": "Social music discovery and live events at the University of Oregon.",
     "tagium": "Save tracks you love and fix their metadata, all in the browser.",
-    "internet": "Places I post"
+    "internet": "Places I post",
+    "email": "Click to copy"
   }
 }

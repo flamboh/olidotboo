@@ -360,7 +360,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         .querySelectorAll<HTMLButtonElement>("[data-copy-email]")
         .forEach((copyButton) => {
           const copyStatus =
-            copyButton.querySelector<HTMLElement>("[data-copy-status]");
+            document.querySelector<HTMLElement>("[data-copy-status]");
           copyButton.addEventListener("click", async () => {
             if (!copyStatus) return;
             const address = copyButton.dataset.email ?? "";
@@ -370,8 +370,9 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             } catch {
               copyStatus.textContent = address;
             }
-            copyButton.dataset.copied = "true";
-            setTimeout(() => delete copyButton.dataset.copied, 1600);
+            setTimeout(() => {
+              copyStatus.textContent = copyStatus.dataset.idle ?? "";
+            }, 1600);
           });
         });
 
@@ -560,30 +561,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       .copy-email:hover {
         text-decoration-color: var(--accent);
-      }
-
-      .copy-status {
-        position: absolute;
-        bottom: calc(100% + 0.375rem);
-        left: 50%;
-        padding: 0.125rem 0.5rem;
-        color: var(--fg);
-        font-size: var(--text-small);
-        white-space: nowrap;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 4px;
-        opacity: 0;
-        pointer-events: none;
-        transform: translate(-50%, 4px);
-        transition:
-          opacity 0.18s ease,
-          transform 0.18s ease;
-      }
-
-      .copy-email[data-copied] .copy-status {
-        opacity: 1;
-        transform: translate(-50%, 0);
       }
 
       .masthead-controls {

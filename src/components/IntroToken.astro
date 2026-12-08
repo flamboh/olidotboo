@@ -18,15 +18,12 @@ const mention = Object.entries(mentions).find(([key]) => key === name)?.[1];
     <button
       class="mention copy-email"
       type="button"
-      title={email}
       data-copy-email
       data-email={email}
+      data-card="email"
       data-token={devOnly(name)}
     >
-      {[
-        <span data-edit={devOnly("emailLabel")}>{site.emailLabel}</span>,
-        <span class="copy-status" role="status" data-copy-status />,
-      ]}
+      <span data-edit={devOnly("emailLabel")}>{site.emailLabel}</span>
     </button>
   )
 }

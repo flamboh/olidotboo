@@ -26,13 +26,20 @@ const cards = [
     cards.map((card) => (
       <div class="hover-card" id={`card-${card.id}`} role="tooltip" hidden>
         {card.icon && <EntryIcon icon={card.icon} name={card.title} />}
-        <div>
-          <p class="hover-card-title">{card.title}</p>
-          <p class="hover-card-blurb">{card.blurb}</p>
-        </div>
+        <p class="hover-card-blurb">{card.blurb}</p>
       </div>
     ))
   }
+  <div class="hover-card" id="card-email" role="tooltip" hidden>
+    <p
+      class="hover-card-blurb"
+      role="status"
+      data-copy-status
+      data-idle={site.blurbs.email}
+    >
+      {site.blurbs.email}
+    </p>
+  </div>
   <div
     class="hover-card hover-card--list"
     id="card-internet"
@@ -40,7 +47,6 @@ const cards = [
     aria-label={site.blurbs.internet}
     hidden
   >
-    <p class="hover-card-blurb">{site.blurbs.internet}</p>
     <ul>
       {
         socials.map((social) => (
@@ -73,14 +79,14 @@ const cards = [
     left: 0;
     z-index: 20;
     display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
+    align-items: center;
+    gap: 0.625rem;
     width: max-content;
     max-width: min(18rem, calc(100vw - 1.5rem));
-    padding: 0.75rem 0.875rem;
+    padding: 0.625rem 0.75rem;
     color: var(--fg);
     font-size: var(--text-small);
-    line-height: 1.45;
+    line-height: 1.125rem;
     background: color-mix(in srgb, var(--fg) 5%, var(--bg));
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -114,34 +120,29 @@ const cards = [
   }
 
   .hover-card .entry-icon {
-    width: 2rem;
-    height: 2rem;
-    margin-top: 0.0625rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: 8px;
   }
 
-  .hover-card-title {
-    font-family: var(--heading-font-family);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: normal;
-  }
-
   .hover-card-blurb {
+    display: -webkit-box;
+    overflow: hidden;
     color: var(--fg-secondary);
-    text-wrap: pretty;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .hover-card--list {
-    flex-direction: column;
-    gap: 0.5rem;
+    padding: 0.375rem;
   }
 
   .hover-card--list ul {
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    margin: 0 -0.375rem -0.25rem;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
