@@ -63,16 +63,11 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     </div>
     <span class="activity-tooltip" data-activity-tooltip aria-hidden="true"
     ></span>
-  </div>
-  <div class="activity-footer">
-    <p
-      class="activity-summary"
-      data-activity-summary
-      aria-live="polite"
-      aria-atomic="true"
-    >
+    <p class="activity-gone" data-activity-gone aria-live="polite">
+      <span>All my effort, how could you...</span>
     </p>
   </div>
+  <p class="activity-summary" data-activity-summary></p>
 </div>
 
 <script>
@@ -81,12 +76,17 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     formatActivityDate,
     parseActivityDays,
     recentWeekCells,
+    remainingCount,
+    remainingStreak,
     totalCount,
     type ActivityDay,
   } from "@/lib/activity";
 
   const revealStep = 14;
   const revealDuration = 360;
+  const countDuration = 520;
+  const mournDuration = 5000;
+  const shakeDuration = 900;
 
   async function fetchStreak(endpoint: string) {
     try {
@@ -220,18 +220,15 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       active?.removeAttribute("data-active");
       active?.removeAttribute("data-face");
       active = cell;
-      if (Math.random() < 0.01) {
-        cell.style.setProperty(
-          "--face",
-          getComputedStyle(cell).backgroundColor,
-        );
-        cell.dataset.face = "true";
-      }
-      const shape = shapes[Math.floor(Math.random() * shapes.length)];
+      const face = Math.random() < 0.01;
+      if (face) cell.dataset.face = "true";
+      const shape = face
+        ? shapes[0]
+        : shapes[Math.floor(Math.random() * shapes.length)];
       cell.style.setProperty("--shape", `polygon(${shape})`);
       cell.style.setProperty(
         "--turn",
-        `${Math.round(Math.random() * 50 - 25)}deg`,
+        face ? "0deg" : `${Math.round(Math.random() * 50 - 25)}deg`,
       );
       cell.dataset.active = "true";
       tooltip.textContent = `${countLabel(day.count, singular, plural)} on ${formatActivityDate(day.date)}`;
@@ -356,10 +353,85 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
     const source = heatmap.dataset.source ?? "";
     const popped = readPopped(source);
+    const gone = heatmap.querySelector<HTMLElement>("[data-activity-gone]");
+    const dated = [...cells].filter((cell) => days[Number(cell.dataset.index)]);
     cells.forEach((cell, index) => {
       const day = days[index];
       if (day && popped.has(day.date)) cell.dataset.popped = "true";
     });
+
+    let streak: number | null = null;
+    let shown = { streak: 0, total: 0 };
+    let frame = 0;
+    const write = (values: { streak: number; total: number }) => {
+      shown = values;
+      if (!summary) return;
+      const total = `${countLabel(values.total, countSingular, countPlural)} in the last 6 months`;
+      summary.textContent =
+        streak === null
+          ? `${total}.`
+          : `${values.streak.toLocaleString("en-US")} day ${streakLabel} streak with ${total}.`;
+    };
+    const recount = (instant = false) => {
+      const target = {
+        streak: streak === null ? 0 : remainingStreak(days, popped, streak),
+        total: remainingCount(days, popped),
+      };
+      cancelAnimationFrame(frame);
+      if (instant || still.matches) {
+        write(target);
+        return;
+      }
+      const from = shown;
+      const start = performance.now();
+      const tick = (now: number) => {
+        const progress = Math.min((now - start) / countDuration, 1);
+        const eased =
+          progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
+        write({
+          streak: Math.round(
+            from.streak + (target.streak - from.streak) * eased,
+          ),
+          total: Math.round(from.total + (target.total - from.total) * eased),
+        });
+        if (progress < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    let mourning = false;
+    const respawn = () => {
+      popped.clear();
+      writePopped(source, popped);
+      delete heatmap.dataset.gone;
+      delete heatmap.dataset.shaking;
+      dated.forEach((cell) => {
+        delete cell.dataset.popped;
+        if (still.matches) return;
+        cell.animate(
+          [
+            { transform: "scale(0)", opacity: 0 },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          {
+            duration: 360,
+            delay: Number(cell.style.getPropertyValue("--column")) * 22,
+            easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+            fill: "backwards",
+          },
+        );
+      });
+      recount();
+      mourning = false;
+    };
+    const mourn = () => {
+      if (mourning || !gone) return;
+      if (dated.some((cell) => !cell.dataset.popped)) return;
+      mourning = true;
+      heatmap.dataset.gone = "true";
+      setTimeout(() => (heatmap.dataset.shaking = "true"), mournDuration);
+      setTimeout(respawn, mournDuration + shakeDuration);
+    };
 
     const pop = (cell: HTMLElement) => {
       const day = days[Number(cell.dataset.index)];
@@ -367,6 +439,8 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       cell.dataset.popped = "true";
       popped.add(day.date);
       writePopped(source, popped);
+      recount();
+      mourn();
       if (still.matches) return;
       burst(heatmap, cell);
       cell.animate(
@@ -388,16 +462,16 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       pop,
     );
 
-    const total = `${countLabel(totalCount(days), countSingular, countPlural)} in the last 6 months`;
-    if (label) grid.setAttribute("aria-label", `${label}: ${total}`);
-    if (!summary) return;
-
-    const streak = await streakRequest;
-    summary.textContent =
-      streak === null
-        ? `${total}.`
-        : `${streak.toLocaleString("en-US")} day ${streakLabel} streak with ${total}.`;
-    summary.dataset.visible = "true";
+    if (label) {
+      grid.setAttribute(
+        "aria-label",
+        `${label}: ${countLabel(totalCount(days), countSingular, countPlural)} in the last 6 months`,
+      );
+    }
+    streak = await streakRequest;
+    recount(true);
+    if (summary) summary.dataset.visible = "true";
+    mourn();
   }
 
   document
@@ -506,25 +580,90 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       filter 0.16s ease-out;
   }
 
-  .activity-cell[data-active="true"][data-face="true"] {
-    clip-path: none;
-    background-color: transparent;
-    box-shadow: none;
-    transform: scale(1.7);
-  }
-
   .activity-cell[data-face="true"]::after {
     content: ":D";
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    color: var(--face);
+    rotate: 90deg;
+    color: var(--bg);
     font-family: var(--heading-font-family);
-    font-size: 0.6875rem;
+    font-size: 0.5625rem;
     font-weight: 700;
     line-height: 1;
     letter-spacing: normal;
+  }
+
+  .activity-cell[data-active="true"][data-face="true"] {
+    transform: scale(2);
+    animation: activity-face 0.9s ease-in-out 0.28s infinite;
+  }
+
+  @keyframes activity-face {
+    0%,
+    100% {
+      transform: scale(2) rotate(-12deg);
+    }
+
+    50% {
+      transform: scale(2) rotate(12deg);
+    }
+  }
+
+  .activity-gone {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+    font-size: var(--text-small);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.3s ease,
+      visibility 0s linear 0.3s;
+  }
+
+  .activity-gone span {
+    display: inline-block;
+  }
+
+  .activity-heatmap[data-gone="true"] .activity-gone {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 1.2s ease 0.5s,
+      visibility 0s;
+  }
+
+  .activity-heatmap[data-shaking="true"] .activity-gone span {
+    animation: activity-shake 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  @keyframes activity-shake {
+    10%,
+    90% {
+      transform: translateX(-1px);
+    }
+
+    20%,
+    80% {
+      transform: translateX(3px) rotate(1deg);
+    }
+
+    30%,
+    50%,
+    70% {
+      transform: translateX(-6px) rotate(-2deg);
+    }
+
+    40%,
+    60% {
+      transform: translateX(6px) rotate(2deg);
+    }
   }
 
   .activity-cell[data-popped="true"] {
@@ -604,16 +743,10 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     transform: translate(-50%, calc(-100% - 8px));
   }
 
-  .activity-footer {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-top: 0.5rem;
-  }
-
   .activity-summary {
+    margin-top: 0.5rem;
     min-height: 1.65em;
+    font-variant-numeric: tabular-nums;
     color: var(--fg-tertiary);
     font-size: var(--text-small);
     line-height: 1.65;
@@ -638,6 +771,14 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
 
     .activity-cell[data-active="true"] {
       transform: scale(1.4);
+    }
+
+    .activity-cell[data-active="true"][data-face="true"] {
+      animation: none;
+    }
+
+    .activity-heatmap[data-shaking="true"] .activity-gone span {
+      animation: none;
     }
 
     .activity-tooltip,

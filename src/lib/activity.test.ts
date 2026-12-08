@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import {
   parseActivityDays,
   recentWeekCells,
+  remainingCount,
+  remainingStreak,
   type ActivityDay,
 } from "./activity";
 
@@ -73,5 +75,28 @@ describe("recentWeekCells", () => {
       null,
       null,
     ]);
+  });
+});
+
+describe("popped days", () => {
+  const days: ActivityDay[] = [
+    { date: "2026-01-01", count: 0, level: 0 },
+    { date: "2026-01-02", count: 3, level: 1 },
+    { date: "2026-01-03", count: 5, level: 2 },
+    { date: "2026-01-04", count: 2, level: 1 },
+    { date: "2026-01-05", count: 0, level: 0 },
+  ];
+
+  test("keeps the reported streak until a day inside it is popped", () => {
+    expect(remainingStreak(days, new Set(), 40)).toBe(40);
+    expect(remainingStreak(days, new Set(["2026-01-01"]), 40)).toBe(40);
+    expect(remainingStreak(days, new Set(["2026-01-03"]), 40)).toBe(1);
+    expect(remainingStreak(days, new Set(["2026-01-04"]), 40)).toBe(0);
+    expect(remainingStreak(days, new Set(["2026-01-05"]), 40)).toBe(0);
+  });
+
+  test("leaves popped days out of the total", () => {
+    expect(remainingCount(days, new Set())).toBe(10);
+    expect(remainingCount(days, new Set(["2026-01-03"]))).toBe(5);
   });
 });
