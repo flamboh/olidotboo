@@ -55,6 +55,19 @@ function place(trigger: HTMLElement, card: HTMLElement) {
   });
 }
 
+function fit(card: HTMLElement) {
+  const blurb = card.querySelector<HTMLElement>(".hover-card-blurb");
+  if (!blurb) return;
+  blurb.style.width = "";
+  const range = document.createRange();
+  range.selectNodeContents(blurb);
+  const lines = range.getClientRects();
+  if (lines.length < 2) return;
+  const scale = card.getBoundingClientRect().width / card.offsetWidth || 1;
+  const width = Math.max(...[...lines].map((line) => line.width));
+  blurb.style.width = `${Math.ceil(width / scale) + 1}px`;
+}
+
 function close() {
   clearTimeout(timer);
   if (!active) return;
@@ -80,6 +93,7 @@ function open(trigger: HTMLElement) {
   if (!card) return;
   close();
   card.hidden = false;
+  fit(card);
   const stop = autoUpdate(trigger, card, () => place(trigger, card));
   active = { trigger, card, stop };
   if (trigger.hasAttribute("aria-expanded")) {
