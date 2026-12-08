@@ -362,7 +362,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           {layout.tiles.map((tile, index) => {
             const work = works[index]!;
             const isHero = tile.desktop.columns > 1;
-            const loading = index < 2 ? "eager" : "lazy";
             const overflow =
               index === layout.tiles.length - 1 ? hiddenWorks : [];
             return (
@@ -404,7 +403,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         src={work.image.placeholder}
                         alt=""
                         aria-hidden="true"
-                        loading={loading}
+                        loading="lazy"
                         decoding="async"
                         width={work.image.width}
                         height={work.image.height}
@@ -421,7 +420,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         width={work.image.width}
                         height={work.image.height}
                         alt={work.description}
-                        loading={loading}
+                        loading="lazy"
                         decoding="async"
                         draggable={false}
                       />
@@ -449,7 +448,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         width={36}
                         height={36}
                         alt=""
-                        loading={loading}
+                        loading="lazy"
                         decoding="async"
                         draggable={false}
                       />
