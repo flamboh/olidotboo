@@ -266,8 +266,10 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       }
     };
 
+    let touch = false;
     grid.addEventListener("pointerdown", (event) => {
-      if (event.pointerType === "touch" || event.button !== 0) return;
+      touch = event.pointerType === "touch";
+      if (touch || event.button !== 0) return;
       const cell = cellFrom(event.target);
       if (!cell) return;
       event.preventDefault();
@@ -304,8 +306,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       if (event.pointerType !== "touch") hide();
     });
     grid.addEventListener("click", (event) => {
-      if (!(event instanceof PointerEvent) || event.pointerType !== "touch")
-        return;
+      if (!touch) return;
       const cell = cellFrom(event.target);
       if (!cell) hide();
       else if (cell === active) popAt(cell);
