@@ -547,7 +547,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               {({ current, total }) => `${current} / ${total}`}
             </Lightbox.Counter>
             <Lightbox.Close className="design-lightbox-button">
-              [Close]
+              Close
             </Lightbox.Close>
           </div>
           <Lightbox.Previous
