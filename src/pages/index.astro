@@ -19,28 +19,6 @@ import {
   isAstroFont,
 } from "@/lib/body-fonts";
 
-const layoutOptions = [
-  {
-    key: "gallery",
-    label: "Gallery",
-    choices: [
-      { id: "overlay", label: "Bento, titles on hover" },
-      { id: "grid", label: "Even grid" },
-      { id: "carousel", label: "Carousel" },
-      { id: "captions", label: "Bento, titles below" },
-    ],
-  },
-];
-const layoutDefaults = Object.fromEntries(
-  layoutOptions.map((option) => [option.key, option.choices[0].id]),
-);
-const layoutChoices = Object.fromEntries(
-  layoutOptions.map((option) => [
-    option.key,
-    option.choices.map((choice) => choice.id),
-  ]),
-);
-
 const siteUrl = "https://oli.boo/";
 const title = site.name;
 const description =
@@ -62,13 +40,7 @@ const person = {
 const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person)}</script>`;
 ---
 
-<html
-  lang="en"
-  data-body-font={defaultBodyFont}
-  {...Object.fromEntries(
-    Object.entries(layoutDefaults).map(([key, id]) => [`data-${key}`, id]),
-  )}
->
+<html lang="en" data-body-font={defaultBodyFont}>
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.ico" />
@@ -103,7 +75,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@flambohh" />
     <Fragment set:html={personJsonLd} />
-    <script is:inline define:vars={{ bodyFontVariables, layoutChoices }}>
+    <script is:inline define:vars={{ bodyFontVariables }}>
       const stored = localStorage.getItem("theme");
       document.documentElement.dataset.theme =
         stored ??
@@ -118,12 +90,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       if (storedFont && Object.hasOwn(bodyFontVariables, storedFont)) {
         root.dataset.bodyFont = storedFont;
       }
-      Object.entries(layoutChoices).forEach(([key, ids]) => {
-        const storedLayout = localStorage.getItem(`layout-${key}`);
-        if (storedLayout && ids.includes(storedLayout)) {
-          root.dataset[key] = storedLayout;
-        }
-      });
       const body = primaryFamily(bodyFontVariables[root.dataset.bodyFont]);
       const reveal = () => root.classList.remove("fonts-loading");
       root.classList.add("fonts-loading");
@@ -163,18 +129,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
               }
             </select>
           </label>
-          {
-            layoutOptions.map((option) => (
-              <label class="font-picker">
-                <span>{option.label}:</span>
-                <select data-layout-picker={option.key}>
-                  {option.choices.map((choice) => (
-                    <option value={choice.id}>{choice.label}</option>
-                  ))}
-                </select>
-              </label>
-            ))
-          }
         </div>
       </header>
 
@@ -347,17 +301,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             localStorage.removeItem("body-font");
           });
       }
-
-      document.querySelectorAll("[data-layout-picker]").forEach((select) => {
-        if (!(select instanceof HTMLSelectElement)) return;
-        const key = select.dataset.layoutPicker;
-        if (!key) return;
-        select.value = root.dataset[key] ?? select.value;
-        select.addEventListener("change", () => {
-          root.dataset[key] = select.value;
-          localStorage.setItem(`layout-${key}`, select.value);
-        });
-      });
 
       if (import.meta.env.DEV) {
         import("@/editor/editor").then((editor) => editor.startEditor());
