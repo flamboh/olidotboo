@@ -229,22 +229,60 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       pop(cell);
     };
 
+    const cells = [...grid.querySelectorAll<HTMLElement>("[data-index]")];
+    const rows = 7;
+    const columns = cells.length / rows;
+    let last: { x: number; y: number } | null = null;
+
+    const popBetween = (from: { x: number; y: number }, to: typeof from) => {
+      const box = grid.getBoundingClientRect();
+      const width = box.width / columns;
+      const height = box.height / rows;
+      const steps = Math.max(
+        1,
+        Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (width / 3)),
+      );
+      for (let step = 1; step <= steps; step += 1) {
+        const x = from.x + ((to.x - from.x) * step) / steps - box.left;
+        const y = from.y + ((to.y - from.y) * step) / steps - box.top;
+        if (x < 0 || y < 0 || x >= box.width || y >= box.height) continue;
+        const cell =
+          cells[Math.floor(x / width) * rows + Math.floor(y / height)];
+        if (cell) popAt(cell);
+      }
+    };
+
     grid.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "touch" || event.button !== 0) return;
       const cell = cellFrom(event.target);
       if (!cell) return;
       event.preventDefault();
       sweeping = true;
+      last = { x: event.clientX, y: event.clientY };
       popAt(cell);
     });
-    window.addEventListener("pointerup", () => (sweeping = false));
-    window.addEventListener("pointercancel", () => (sweeping = false));
+    const stopSweep = () => {
+      sweeping = false;
+      last = null;
+    };
+    window.addEventListener("pointerup", stopSweep);
+    window.addEventListener("pointercancel", stopSweep);
+    window.addEventListener("pointermove", (event) => {
+      if (!sweeping || !last) return;
+      if (!(event.buttons & 1)) {
+        stopSweep();
+        return;
+      }
+      for (const sample of [...event.getCoalescedEvents(), event]) {
+        const point = { x: sample.clientX, y: sample.clientY };
+        popBetween(last, point);
+        last = point;
+      }
+    });
     grid.addEventListener("pointerover", (event) => {
-      if (event.pointerType === "touch") return;
+      if (event.pointerType === "touch" || sweeping) return;
       const cell = cellFrom(event.target);
-      if (!cell) return;
-      if (sweeping && event.buttons & 1) popAt(cell);
-      else show(cell);
+      if (cell) show(cell);
     });
     grid.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "touch") hide();
