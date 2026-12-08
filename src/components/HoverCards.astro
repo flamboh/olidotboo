@@ -1,7 +1,7 @@
 ---
 import EntryIcon from "@/components/EntryIcon.astro";
 import site from "@/content/site.json";
-import { experience, mentions, socials } from "@/data";
+import { email, experience, mentions, socials } from "@/data";
 
 const cards = [
   ...Object.entries(mentions).map(([key, mention]) => ({
@@ -9,6 +9,12 @@ const cards = [
     icon: "icon" in mention ? mention.icon : undefined,
     title: mention.name,
     blurb: mention.blurb,
+  })),
+  ...experience.map((entry) => ({
+    id: `entry-${entry.key}`,
+    icon: entry.icon,
+    title: entry.title,
+    blurb: entry.blurb,
   })),
   ...experience.flatMap((entry) =>
     entry.roles.map((role, index) => ({
@@ -31,13 +37,12 @@ const cards = [
     ))
   }
   <div class="hover-card" id="card-email" role="tooltip" hidden>
-    <p
-      class="hover-card-blurb"
-      role="status"
-      data-copy-status
-      data-idle={site.blurbs.email}
-    >
-      {site.blurbs.email}
+    <p class="hover-card-swap" role="status" data-copy-status>
+      <span data-copy-idle>{site.blurbs.email}</span>
+      <span data-copy-done aria-hidden="true">
+        {site.blurbs.emailCopied}
+        {email}
+      </span>
     </p>
   </div>
   <div
@@ -135,6 +140,40 @@ const cards = [
     line-clamp: 2;
   }
 
+  .hover-card-swap {
+    display: grid;
+    overflow: hidden;
+    color: var(--fg-secondary);
+    white-space: nowrap;
+    transition: width 0.26s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+
+  .hover-card-swap > span {
+    grid-area: 1 / 1;
+    justify-self: start;
+    transition:
+      opacity 0.18s ease,
+      transform 0.26s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+
+  .hover-card-swap > [data-copy-done],
+  .hover-card-swap[data-copied] > [data-copy-idle] {
+    opacity: 0;
+  }
+
+  .hover-card-swap > [data-copy-done] {
+    transform: translateY(0.5rem);
+  }
+
+  .hover-card-swap[data-copied] > [data-copy-idle] {
+    transform: translateY(-0.5rem);
+  }
+
+  .hover-card-swap[data-copied] > [data-copy-done] {
+    opacity: 1;
+    transform: none;
+  }
+
   .hover-card--list {
     padding: 0.375rem;
   }
@@ -172,6 +211,12 @@ const cards = [
   @media (prefers-reduced-motion: reduce) {
     .hover-card {
       transform: none;
+      transition: opacity 0.12s ease;
+    }
+
+    .hover-card-swap,
+    .hover-card-swap > span {
+      transform: none !important;
       transition: opacity 0.12s ease;
     }
   }

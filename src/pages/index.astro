@@ -226,11 +226,14 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
                         href={entry.href}
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-card={`entry-${entry.key}`}
                       >
                         {entry.title}
                       </a>
                     ) : (
-                      entry.title
+                      <span tabindex="0" data-card={`entry-${entry.key}`}>
+                        {entry.title}
+                      </span>
                     )}
                   </span>
                 </h3>
@@ -355,26 +358,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
           localStorage.setItem(`layout-${key}`, select.value);
         });
       });
-
-      document
-        .querySelectorAll<HTMLButtonElement>("[data-copy-email]")
-        .forEach((copyButton) => {
-          const copyStatus =
-            document.querySelector<HTMLElement>("[data-copy-status]");
-          copyButton.addEventListener("click", async () => {
-            if (!copyStatus) return;
-            const address = copyButton.dataset.email ?? "";
-            try {
-              await navigator.clipboard.writeText(address);
-              copyStatus.textContent = `Copied ${address}`;
-            } catch {
-              copyStatus.textContent = address;
-            }
-            setTimeout(() => {
-              copyStatus.textContent = copyStatus.dataset.idle ?? "";
-            }, 1600);
-          });
-        });
 
       if (import.meta.env.DEV) {
         import("@/editor/editor").then((editor) => editor.startEditor());

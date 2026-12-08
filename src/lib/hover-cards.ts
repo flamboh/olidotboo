@@ -55,7 +55,16 @@ function place(trigger: HTMLElement, card: HTMLElement) {
   });
 }
 
+function fitSwap(swap: HTMLElement) {
+  const shown = swap.querySelector<HTMLElement>(
+    "copied" in swap.dataset ? "[data-copy-done]" : "[data-copy-idle]",
+  );
+  if (shown) swap.style.width = `${shown.offsetWidth}px`;
+}
+
 function fit(card: HTMLElement) {
+  const swap = card.querySelector<HTMLElement>(".hover-card-swap");
+  if (swap) fitSwap(swap);
   const blurb = card.querySelector<HTMLElement>(".hover-card-blurb");
   if (!blurb) return;
   blurb.style.width = "";
@@ -172,4 +181,47 @@ document.addEventListener("keydown", (event) => {
   if (document.activeElement && !trigger.contains(document.activeElement)) {
     trigger.focus();
   }
+});
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    return copied;
+  }
+}
+
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showCopied(swap: HTMLElement, copied: boolean) {
+  if (copied) swap.dataset.copied = "";
+  else delete swap.dataset.copied;
+  swap
+    .querySelector("[data-copy-idle]")
+    ?.setAttribute("aria-hidden", String(copied));
+  swap
+    .querySelector("[data-copy-done]")
+    ?.setAttribute("aria-hidden", String(!copied));
+  fitSwap(swap);
+}
+
+document.addEventListener("click", async (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLElement>("[data-copy-email]");
+  const swap = document.querySelector<HTMLElement>("[data-copy-status]");
+  if (!button || !swap) return;
+  if (!(await copyText(button.dataset.email ?? ""))) return;
+  button.focus();
+  showCopied(swap, true);
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => showCopied(swap, false), 1800);
 });

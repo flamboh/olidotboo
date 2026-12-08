@@ -120,6 +120,7 @@ export interface Entry {
   key: string;
   title: string;
   titlePath: string;
+  blurb: string;
   href?: string;
   icon?: ImageMetadata;
   roles: Role[];
@@ -130,6 +131,7 @@ export const experience: Entry[] = [
     key: "crescent",
     title: mentions.crescent.name,
     titlePath: "mentions.crescent",
+    blurb: mentions.crescent.blurb,
     href: mentions.crescent.href,
     icon: mentions.crescent.icon,
     roles: site.experience.crescent.roles,
@@ -138,6 +140,7 @@ export const experience: Entry[] = [
     key: "t3Code",
     title: mentions.t3Code.name,
     titlePath: "mentions.t3Code",
+    blurb: mentions.t3Code.blurb,
     href: mentions.t3Code.href,
     icon: mentions.t3Code.icon,
     roles: site.experience.t3Code.roles,
@@ -146,6 +149,7 @@ export const experience: Entry[] = [
     key: "quackhacks",
     title: site.experience.quackhacks.title,
     titlePath: "experience.quackhacks.title",
+    blurb: site.blurbs.quackhacks,
     href: "https://quackhacks.org",
     icon: quackhacksIcon,
     roles: site.experience.quackhacks.roles,
@@ -154,6 +158,7 @@ export const experience: Entry[] = [
     key: "onrg",
     title: site.experience.onrg.title,
     titlePath: "experience.onrg.title",
+    blurb: site.blurbs.onrg,
     href: "https://onrg.gitlab.io/",
     icon: oregonIcon,
     roles: site.experience.onrg.roles,
