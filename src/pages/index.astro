@@ -11,13 +11,6 @@ import site from "@/content/site.json";
 import { email, experience, introTokens, socials } from "@/data";
 import { devOnly } from "@/lib/dev-only";
 import { parseTokens } from "@/lib/tokens";
-import {
-  bodyFontCss,
-  bodyFontVariables,
-  bodyFonts,
-  defaultBodyFont,
-  isAstroFont,
-} from "@/lib/body-fonts";
 
 const siteUrl = "https://oli.boo/";
 const title = site.name;
@@ -40,26 +33,14 @@ const person = {
 const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person)}</script>`;
 ---
 
-<html lang="en" data-body-font={defaultBodyFont}>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href={siteUrl} />
     <Font cssVariable="--font-chillax" preload={[{ weight: "700" }]} />
-    {
-      bodyFonts
-        .filter(isAstroFont)
-        .map((font) => (
-          <Font
-            cssVariable={font.cssVariable}
-            preload={
-              font.id === defaultBodyFont ? [{ weight: "400" }] : undefined
-            }
-          />
-        ))
-    }
-    <style is:inline set:html={bodyFontCss}></style>
+    <Font cssVariable="--font-allo" preload={[{ weight: "400" }]} />
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
@@ -75,7 +56,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@flambohh" />
     <Fragment set:html={personJsonLd} />
-    <script is:inline define:vars={{ bodyFontVariables }}>
+    <script is:inline>
       const stored = localStorage.getItem("theme");
       document.documentElement.dataset.theme =
         stored ??
@@ -86,11 +67,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       const primaryFamily = (cssVariable) =>
         rootStyle.getPropertyValue(cssVariable).split(",")[0];
       const heading = primaryFamily("--font-chillax");
-      const storedFont = localStorage.getItem("body-font");
-      if (storedFont && Object.hasOwn(bodyFontVariables, storedFont)) {
-        root.dataset.bodyFont = storedFont;
-      }
-      const body = primaryFamily(bodyFontVariables[root.dataset.bodyFont]);
+      const body = primaryFamily("--font-allo");
       const reveal = () => root.classList.remove("fonts-loading");
       root.classList.add("fonts-loading");
       Promise.all([
@@ -114,21 +91,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
           <button type="button" data-theme-toggle aria-label="Switch theme">
             [Dark]
           </button>
-          <label class="font-picker">
-            <span>Font:</span>
-            <select data-font-picker>
-              {
-                bodyFonts.map((font) => (
-                  <option
-                    value={font.id}
-                    selected={font.id === defaultBodyFont}
-                  >
-                    {font.label}
-                  </option>
-                ))
-              }
-            </select>
-          </label>
         </div>
       </header>
 
@@ -239,8 +201,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     </main>
 
     <script>
-      import { arealFontUrl, defaultBodyFont } from "@/lib/body-fonts";
-
       const root = document.documentElement;
       const toggle = document.querySelector<HTMLButtonElement>(
         "[data-theme-toggle]",
@@ -277,31 +237,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       });
       syncToggle();
 
-      const picker = document.querySelector("[data-font-picker]");
-      if (picker instanceof HTMLSelectElement) {
-        picker.value = root.dataset.bodyFont ?? defaultBodyFont;
-        picker.addEventListener("change", () => {
-          root.dataset.bodyFont = picker.value;
-          localStorage.setItem("body-font", picker.value);
-        });
-
-        const arealOption = picker.querySelector<HTMLOptionElement>(
-          'option[value="areal"]',
-        );
-        fetch(arealFontUrl, { method: "HEAD" })
-          .then((response) => response.ok)
-          .catch(() => false)
-          .then((available) => {
-            if (available || !arealOption) return;
-            arealOption.disabled = true;
-            arealOption.textContent = "Areal (file not installed)";
-            if (picker.value !== "areal") return;
-            picker.value = defaultBodyFont;
-            root.dataset.bodyFont = defaultBodyFont;
-            localStorage.removeItem("body-font");
-          });
-      }
-
       if (import.meta.env.DEV) {
         import("@/editor/editor").then((editor) => editor.startEditor());
       }
@@ -318,6 +253,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         --border: #e2e2e2;
         --accent: #15803d;
         --heading-font-family: var(--font-chillax);
+        --body-font-family: var(--font-allo);
         --text-small: 0.8125rem;
         --section-gap: 3.25rem;
         --theme-fade: 0.2s;
@@ -347,7 +283,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         color: var(--fg);
         font-family: var(--body-font-family);
         font-size: 0.9375rem;
-        letter-spacing: var(--body-tracking);
         line-height: 1.6;
         -webkit-font-smoothing: antialiased;
         transition:
@@ -436,7 +371,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         font-family: var(--body-font-family);
         font-size: var(--text-small);
         font-weight: 400;
-        letter-spacing: var(--body-tracking);
         color: var(--fg-tertiary);
       }
 
@@ -491,45 +425,8 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       .masthead-controls {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.25rem;
         flex-shrink: 0;
         font-size: var(--text-small);
-      }
-
-      .font-picker {
-        display: flex;
-        align-items: baseline;
-        gap: 0.375em;
-        color: var(--fg-tertiary);
-        cursor: pointer;
-      }
-
-      .font-picker select {
-        appearance: none;
-        field-sizing: content;
-        font: inherit;
-        letter-spacing: inherit;
-        color: var(--fg-secondary);
-        background: none;
-        border: none;
-        padding: 0;
-        text-align: right;
-        text-decoration: underline;
-        text-decoration-color: var(--fg-tertiary);
-        text-underline-offset: 0.3em;
-        cursor: pointer;
-        transition: color var(--theme-fade) ease;
-      }
-
-      .font-picker select:hover {
-        color: var(--accent);
-      }
-
-      .font-picker option {
-        color: var(--fg);
-        background: var(--bg);
       }
 
       .entries,
@@ -540,7 +437,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       .label {
         font-size: var(--text-small);
         font-weight: 400;
-        letter-spacing: var(--body-tracking);
         color: var(--fg-tertiary);
         position: relative;
         padding-bottom: 0.5rem;
