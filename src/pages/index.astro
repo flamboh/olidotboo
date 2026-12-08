@@ -301,23 +301,27 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       main > .entries,
       main > .made,
       main > section[aria-labelledby="activity-label"] {
-        animation: page-enter 0.48s cubic-bezier(0.22, 0.8, 0.25, 1) both;
+        animation: page-enter 0.9s cubic-bezier(0.25, 0.6, 0.3, 1) both;
       }
 
       html.fonts-loading main > * {
         animation-play-state: paused;
       }
 
+      main > .intro {
+        animation-delay: 0.1s;
+      }
+
       main > .entries {
-        animation-delay: 0.05s;
+        animation-delay: 0.22s;
       }
 
       main > .made {
-        animation-delay: 0.075s;
+        animation-delay: 0.34s;
       }
 
       main > section[aria-labelledby="activity-label"] {
-        animation-delay: 0.1s;
+        animation-delay: 0.46s;
       }
 
       @keyframes page-enter {
