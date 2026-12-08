@@ -102,7 +102,7 @@ export const mentions = {
   },
   tagium: {
     name: site.mentions.tagium,
-    blurb: site.blurbs.tagium,
+    blurb: site.works.tagium.description,
     href: "https://tagium.app/",
     icon: tagiumIcon,
   },
