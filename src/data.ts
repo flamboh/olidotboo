@@ -118,7 +118,6 @@ export const introTokens = [...Object.keys(mentions), "email", "internet"];
 
 export interface Role {
   title: string;
-  period: string;
   description: string;
 }
 
