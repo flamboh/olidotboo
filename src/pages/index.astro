@@ -89,7 +89,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         </h1>
         <div class="masthead-controls" data-nosnippet>
           <button type="button" data-theme-toggle aria-label="Switch theme">
-            [Dark]
+            Dark
           </button>
         </div>
       </header>
@@ -209,7 +209,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       function syncToggle() {
         if (!toggle) return;
         const next = root.dataset.theme === "dark" ? "Light" : "Dark";
-        toggle.textContent = `[${next}]`;
+        toggle.textContent = next;
         toggle.setAttribute(
           "aria-label",
           `Switch to ${next.toLowerCase()} theme`,
