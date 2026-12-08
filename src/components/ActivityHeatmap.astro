@@ -90,7 +90,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
   const revealDuration = 360;
   const countDuration = 520;
   const mournDuration = 5000;
-  const shakeDuration = 900;
+  const shakeDuration = 1250;
 
   async function fetchStreak(endpoint: string) {
     try {
@@ -376,7 +376,7 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     const respawn = () => {
       popped.clear();
       delete heatmap.dataset.gone;
-      delete heatmap.dataset.shaking;
+      setTimeout(() => delete heatmap.dataset.shaking, 400);
       dated.forEach((cell) => {
         delete cell.dataset.popped;
         if (still.matches) return;
@@ -624,16 +624,106 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
   }
 
   .activity-heatmap[data-shaking="true"] .activity-gone span {
-    animation: activity-shake 0.075s linear 12;
+    animation: activity-shake 1.25s linear both;
   }
 
   @keyframes activity-shake {
-    25% {
-      transform: translateX(-2px) rotate(-0.6deg);
+    3.91% {
+      transform: translateX(-1px) rotate(-0.4deg);
     }
 
-    75% {
-      transform: translateX(2px) rotate(0.6deg);
+    7.82% {
+      transform: translateX(1px) rotate(0.4deg);
+    }
+
+    11.73% {
+      transform: translateX(-1.1px) rotate(-0.4deg);
+    }
+
+    15.64% {
+      transform: translateX(1.1px) rotate(0.4deg);
+    }
+
+    19.55% {
+      transform: translateX(-1.2px) rotate(-0.4deg);
+    }
+
+    23.45% {
+      transform: translateX(1.3px) rotate(0.5deg);
+    }
+
+    27.36% {
+      transform: translateX(-1.5px) rotate(-0.5deg);
+    }
+
+    31.27% {
+      transform: translateX(1.6px) rotate(0.6deg);
+    }
+
+    35.18% {
+      transform: translateX(-1.8px) rotate(-0.6deg);
+    }
+
+    39.09% {
+      transform: translateX(1.9px) rotate(0.7deg);
+    }
+
+    43% {
+      transform: translateX(-2.1px) rotate(-0.7deg);
+    }
+
+    46.91% {
+      transform: translateX(2.3px) rotate(0.8deg);
+    }
+
+    50.82% {
+      transform: translateX(-2.6px) rotate(-0.9deg);
+    }
+
+    54.73% {
+      transform: translateX(2.8px) rotate(1deg);
+    }
+
+    58.64% {
+      transform: translateX(-3.1px) rotate(-1.1deg);
+    }
+
+    62.55% {
+      transform: translateX(3.4px) rotate(1.2deg);
+    }
+
+    66.45% {
+      transform: translateX(-3.7px) rotate(-1.3deg);
+    }
+
+    70.36% {
+      transform: translateX(4px) rotate(1.4deg);
+    }
+
+    74.27% {
+      transform: translateX(-4.4px) rotate(-1.5deg);
+    }
+
+    78.18% {
+      transform: translateX(4.7px) rotate(1.7deg);
+    }
+
+    82.09% {
+      transform: translateX(-5.1px) rotate(-1.8deg);
+    }
+
+    86% {
+      transform: translateX(5.5px) rotate(1.9deg);
+    }
+
+    92% {
+      transform: scale(1.18);
+      opacity: 1;
+    }
+
+    100% {
+      transform: scale(0.6);
+      opacity: 0;
     }
   }
 
