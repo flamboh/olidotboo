@@ -287,7 +287,9 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
         stopSweep();
         return;
       }
-      for (const sample of [...event.getCoalescedEvents(), event]) {
+      const samples =
+        "getCoalescedEvents" in event ? event.getCoalescedEvents() : [];
+      for (const sample of [...samples, event]) {
         const point = { x: sample.clientX, y: sample.clientY };
         popBetween(last, point);
         last = point;
