@@ -285,8 +285,55 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       event.stopImmediatePropagation();
       closeQueued.current = true;
     };
+    const holdClick = (event: PointerEvent) => {
+      if (!opening.current || event.target !== document.documentElement) return;
+      const content = document.querySelector("[data-ramka-content]");
+      if (!content) return;
+      const under = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return (
+          event.clientX >= box.left &&
+          event.clientX <= box.right &&
+          event.clientY >= box.top &&
+          event.clientY <= box.bottom
+        );
+      };
+      const close = content.querySelector(".design-lightbox-close");
+      const occupied = [
+        ...content.querySelectorAll(
+          "[data-ramka-item][data-active] .design-lightbox-media, .design-lightbox-nav, .design-lightbox-caption",
+        ),
+      ].some(under);
+      if ((close && under(close)) || !occupied) closeQueued.current = true;
+    };
     document.addEventListener("keydown", hold, true);
-    return () => document.removeEventListener("keydown", hold, true);
+    document.addEventListener("click", holdClick, true);
+    return () => {
+      document.removeEventListener("keydown", hold, true);
+      document.removeEventListener("click", holdClick, true);
+    };
+  };
+
+  const resumeAfterClose = (video: HTMLVideoElement) => {
+    const started = performance.now();
+    const check = () => {
+      const elapsed = performance.now() - started;
+      const morphing = document
+        .getAnimations()
+        .some((animation) =>
+          (
+            animation.effect as KeyframeEffect | null
+          )?.pseudoElement?.startsWith("::view-transition"),
+        );
+      if ((morphing || elapsed < 250) && elapsed < 4000) {
+        requestAnimationFrame(check);
+        return;
+      }
+      const box = video.getBoundingClientRect();
+      const visible = box.bottom > 0 && box.top < window.innerHeight;
+      if (visible && !prefersReducedMotion()) video.play().catch(() => {});
+    };
+    requestAnimationFrame(check);
   };
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
@@ -359,14 +406,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         if (target && time !== null) await whenSeeked(target, time, 400);
       }}
       onOpenChangeComplete={(opened) => {
-        if (!opened) {
-          if (!prefersReducedMotion()) {
-            gridVideo(activeId.current)
-              ?.play()
-              .catch(() => {});
-          }
-          return;
-        }
+        if (!opened) return;
         if (finishOpening()) return;
         const target = activeLightboxVideo();
         if (target && pendingSeek.current !== null) {
@@ -383,6 +423,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         if (target && source && hasMetadata(target)) {
           source.pause();
           source.currentTime = target.currentTime;
+          resumeAfterClose(source);
         }
       }}
     >
