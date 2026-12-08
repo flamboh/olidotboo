@@ -129,6 +129,28 @@ document.addEventListener("click", (event) => {
   if (!insideActive(event.target)) close();
 });
 
+function cardLinks(card: HTMLElement) {
+  return [...card.querySelectorAll<HTMLElement>("a[href], button")];
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || !active) return;
+  const { trigger, card } = active;
+  const links = cardLinks(card);
+  if (links.length === 0) return;
+  const focused = document.activeElement;
+  if (focused === trigger && !event.shiftKey) {
+    event.preventDefault();
+    links[0]!.focus();
+  } else if (focused === links[0] && event.shiftKey) {
+    event.preventDefault();
+    trigger.focus();
+  } else if (focused === links.at(-1) && !event.shiftKey) {
+    close();
+    trigger.focus();
+  }
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !active) return;
   const { trigger } = active;
