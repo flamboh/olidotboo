@@ -125,31 +125,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
   ];
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  function readPopped(source: string) {
-    try {
-      const stored: unknown = JSON.parse(
-        localStorage.getItem(`popped-${source}`) ?? "[]",
-      );
-      return new Set(
-        Array.isArray(stored)
-          ? stored.filter((date) => typeof date === "string")
-          : [],
-      );
-    } catch {
-      return new Set<string>();
-    }
-  }
-
-  function writePopped(source: string, popped: Set<string>) {
-    try {
-      if (popped.size === 0) localStorage.removeItem(`popped-${source}`);
-      else
-        localStorage.setItem(`popped-${source}`, JSON.stringify([...popped]));
-    } catch {
-      return;
-    }
-  }
-
   function burst(heatmap: HTMLElement, cell: HTMLElement) {
     const colour = getComputedStyle(cell, "::before").backgroundColor;
     const size = Math.max(cell.offsetWidth / 3.5, 2);
@@ -351,15 +326,9 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       );
     }
 
-    const source = heatmap.dataset.source ?? "";
-    const popped = readPopped(source);
+    const popped = new Set<string>();
     const gone = heatmap.querySelector<HTMLElement>("[data-activity-gone]");
     const dated = [...cells].filter((cell) => days[Number(cell.dataset.index)]);
-    cells.forEach((cell, index) => {
-      const day = days[index];
-      if (day && popped.has(day.date)) cell.dataset.popped = "true";
-    });
-
     let streak: number | null = null;
     let shown = { streak: 0, total: 0 };
     let frame = 0;
@@ -402,7 +371,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
     let mourning = false;
     const respawn = () => {
       popped.clear();
-      writePopped(source, popped);
       delete heatmap.dataset.gone;
       delete heatmap.dataset.shaking;
       dated.forEach((cell) => {
@@ -438,7 +406,6 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
       if (!day || cell.dataset.popped) return;
       cell.dataset.popped = "true";
       popped.add(day.date);
-      writePopped(source, popped);
       recount();
       mourn();
       if (still.matches) return;
@@ -653,29 +620,16 @@ const cells = Array.from({ length: ACTIVITY_WEEKS * 7 }, (_, index) => index);
   }
 
   .activity-heatmap[data-shaking="true"] .activity-gone span {
-    animation: activity-shake 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    animation: activity-shake 0.075s linear 12;
   }
 
   @keyframes activity-shake {
-    10%,
-    90% {
-      transform: translateX(-1px);
+    25% {
+      transform: translateX(-2px) rotate(-0.6deg);
     }
 
-    20%,
-    80% {
-      transform: translateX(3px) rotate(1deg);
-    }
-
-    30%,
-    50%,
-    70% {
-      transform: translateX(-6px) rotate(-2deg);
-    }
-
-    40%,
-    60% {
-      transform: translateX(6px) rotate(2deg);
+    75% {
+      transform: translateX(2px) rotate(0.6deg);
     }
   }
 
