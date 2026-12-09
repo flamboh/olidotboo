@@ -56,7 +56,12 @@ const cards = [
       {
         socials.map((social) => (
           <li>
-            <a href={social.href} target="_blank" rel="me noopener noreferrer">
+            <a
+              href={social.href}
+              target="_blank"
+              rel="me noopener noreferrer"
+              aria-label={`${social.name} ${social.label}`}
+            >
               <social.Icon
                 class="social-icon"
                 width={16}

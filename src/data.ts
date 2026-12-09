@@ -36,6 +36,7 @@ export const MailIcon = mailIcon;
 export const socials = [
   {
     key: "twitter",
+    name: "Twitter",
     label: site.socials.twitter,
     href: "https://x.com/flambohh",
     Icon: twitterIcon,
@@ -43,6 +44,7 @@ export const socials = [
   },
   {
     key: "github",
+    name: "GitHub",
     label: site.socials.github,
     href: "https://github.com/flamboh",
     Icon: githubIcon,
@@ -50,6 +52,7 @@ export const socials = [
   },
   {
     key: "instagram",
+    name: "Instagram",
     label: site.socials.instagram,
     href: "https://instagram.com/flamb0h",
     Icon: instagramIcon,
@@ -57,6 +60,7 @@ export const socials = [
   },
   {
     key: "linkedin",
+    name: "LinkedIn",
     label: site.socials.linkedin,
     href: "https://linkedin.com/in/oliboo",
     Icon: linkedinIcon,
