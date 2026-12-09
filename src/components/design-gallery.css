@@ -36,9 +36,17 @@
 }
 
 @media (hover: none) {
-  .design-tile:hover:not(:focus-visible) .design-media {
+  .design-tile:hover:not(:focus-visible) .design-media,
+  .design-grid[data-focus-return] .design-tile:hover .design-media {
     outline-color: transparent;
   }
+}
+
+.design-grid .design-tile[data-returning] .design-media {
+  outline-color: transparent;
+  transition:
+    border-color var(--theme-fade) ease,
+    outline-color 0.25s ease;
 }
 
 .design-media {
@@ -58,13 +66,25 @@
 }
 
 .design-media img,
-.design-media video {
+.design-media video,
+.design-media .design-video-freeze {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.design-media .design-video-freeze,
+.design-lightbox-media .design-video-freeze {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .design-media img {
@@ -144,6 +164,10 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
 }
 
+.design-tile[data-label-fade] .design-tile-label {
+  transition: opacity 0.36s ease;
+}
+
 .design-tile:hover .design-tile-label,
 .design-tile:focus-visible .design-tile-label {
   opacity: 1;
@@ -155,7 +179,8 @@
   }
 }
 
-.design-tile[data-popup-open] .design-tile-label {
+.design-tile:is([data-popup-open], [data-active]) .design-tile-label,
+.design-grid .design-tile[data-return-label] .design-tile-label {
   opacity: 0;
 }
 
@@ -168,6 +193,29 @@
     grid-column: span var(--mobile-span-columns);
     grid-row: span var(--mobile-span-rows);
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ramka-vt][data-ramka-vt-preset]::view-transition-old(root),
+  :root[data-ramka-vt][data-ramka-vt-preset]::view-transition-new(root) {
+    animation-timing-function: var(
+      --lightbox-vt-easing,
+      cubic-bezier(0.38, 0.66, 0, 1)
+    );
+  }
+}
+
+:root[data-lightbox-instant-close] .design-lightbox-backdrop,
+:root[data-lightbox-instant-close] .design-lightbox-content {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+
+:root[data-lightbox-instant-close] .design-media[data-morph-target] {
+  opacity: 1 !important;
+  transition: none !important;
 }
 
 .design-lightbox {
@@ -183,7 +231,7 @@
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(6px);
   transition: opacity
-    var(--lightbox-pull-snap-duration, var(--lightbox-vt-duration, 360ms))
+    var(--lightbox-pull-snap-duration, var(--lightbox-vt-duration, 340ms))
     var(--lightbox-pull-snap-easing, var(--design-lightbox-ease));
 }
 
@@ -213,7 +261,7 @@
   outline: none;
   color: var(--fg);
   opacity: 0;
-  transition: opacity var(--lightbox-vt-duration, 360ms)
+  transition: opacity var(--lightbox-vt-duration, 340ms)
     var(--design-lightbox-ease);
 }
 
