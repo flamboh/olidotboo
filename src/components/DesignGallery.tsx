@@ -1,5 +1,6 @@
 import * as Lightbox from "@ramka/react/lightbox";
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -711,24 +712,31 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       event.clientY - openClickMeta.current.y,
     ) < 20;
 
-  const bindEarlyDismiss = (grid: HTMLElement | null) => {
-    if (!grid) return;
+  const bindEarlyDismissRef = useRef<() => void>(() => {});
+  bindEarlyDismissRef.current = dismissDuringOpen;
+  const isDoubleClickRef = useRef<
+    (event: { clientX: number; clientY: number }) => boolean
+  >(() => false);
+  isDoubleClickRef.current = isDoubleClickOfOpen;
+
+  useEffect(() => {
+    const stopPreload = preloadWhenIdle(works);
     const onKeyDown = (event: KeyboardEvent) => {
       if (openPhase.current === "idle" || event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      dismissDuringOpen();
+      bindEarlyDismissRef.current();
     };
     const onClick = (event: PointerEvent) => {
       if (openPhase.current === "idle" || !(event.target instanceof Element)) {
         return;
       }
-      if (isDoubleClickOfOpen(event)) return;
+      if (isDoubleClickRef.current(event)) return;
       const content = document.querySelector("[data-ramka-content]");
       if (content?.contains(event.target)) return;
       if (event.target.closest(".design-tile")) return;
       if (!content) {
-        dismissDuringOpen();
+        bindEarlyDismissRef.current();
         return;
       }
       const under = (element: Element) => {
@@ -746,20 +754,22 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           "[data-ramka-item][data-active] .design-lightbox-media, .design-lightbox-nav, .design-lightbox-caption",
         ),
       ].some(under);
-      if ((close && under(close)) || !occupied) dismissDuringOpen();
+      if ((close && under(close)) || !occupied) bindEarlyDismissRef.current();
     };
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("click", onClick, true);
     return () => {
+      stopPreload?.();
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("click", onClick, true);
       clearTimeout(openingSafetyTimer.current);
       clearTimeout(reverseSafetyTimer.current);
-      clearCalmReturn();
+      calmCleanup.current?.();
+      calmCleanup.current = null;
       pendingHandoff.current?.cancel();
       pendingHandoff.current = null;
     };
-  };
+  }, [works]);
 
   const openWork = (id: string, event: MouseEvent<HTMLButtonElement>) => {
     pendingHandoff.current?.cancel();
@@ -926,6 +936,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       <div className="design-gallery">
         <div
           className="design-grid"
+          ref={gridRef}
           onClickCapture={(event) => {
             if (
               openPhase.current !== "idle" &&
@@ -934,16 +945,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               event.preventDefault();
               event.stopPropagation();
             }
-          }}
-          ref={(grid) => {
-            gridRef.current = grid;
-            if (!grid) return;
-            const stopPreload = preloadWhenIdle(works);
-            const stopDismiss = bindEarlyDismiss(grid);
-            return () => {
-              stopPreload?.();
-              stopDismiss?.();
-            };
           }}
           style={
             {
