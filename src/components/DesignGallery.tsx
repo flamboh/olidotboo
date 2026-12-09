@@ -647,6 +647,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       if (abortPreparing.current) {
         clearTimeout(openingSafetyTimer.current);
         openPhase.current = "idle";
+        prepareCalmReturn(activeId.current);
+        settleCalmReturn();
         abortPreparing.current();
         return;
       }
