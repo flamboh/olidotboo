@@ -933,6 +933,13 @@ const dropdowns = [
     font-size: var(--text-small);
   }
 
+  @media (max-width: 640px) {
+    ol {
+      gap: 0.875rem 1.25rem;
+      padding-left: 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dropdown-menu {
       transition: none;
