@@ -297,10 +297,15 @@ const dropdowns = [
         );
       }
 
-      function fadeIn(element: Element, from: number, delay: number) {
+      function fadeIn(
+        element: Element,
+        from: number,
+        delay: number,
+        duration = moveDuration,
+      ) {
         if (from < 1) {
           element.animate([{ opacity: from }, { opacity: 1 }], {
-            duration: moveDuration,
+            duration,
             delay,
             easing: "ease",
             fill: "backwards",
@@ -395,7 +400,7 @@ const dropdowns = [
         rect: DOMRect;
         color: string;
         line: string;
-        used: boolean;
+        delay: number | null;
       }
 
       function artistElement(item: Element) {
@@ -425,7 +430,7 @@ const dropdowns = [
               rect: element.getBoundingClientRect(),
               color: getComputedStyle(element).color,
               line: underline(element),
-              used: false,
+              delay: null,
             },
           ]);
         });
@@ -441,8 +446,12 @@ const dropdowns = [
       ) {
         const target = artistElement(item);
         const options = sources.get(name);
-        if (!list || !target || !options) return;
-        const source = options.find((option) => !option.used) ?? options[0];
+        if (!list || !target || !options) return null;
+        const source =
+          options.find((option) => option.delay === null) ?? options[0];
+        const first = source.delay === null;
+        const start = source.delay ?? delay;
+        source.delay = start;
         const to = target.getBoundingClientRect();
         const ghost = document.createElement("span");
         ghost.className = "artist-name artist-flying";
@@ -452,7 +461,7 @@ const dropdowns = [
         ghost.style.top = `${source.rect.top - listRect.top}px`;
         ghost.style.width = `${source.rect.width}px`;
         list.appendChild(ghost);
-        source.used = true;
+        if (!first) ghost.style.opacity = "0";
         source.element.style.visibility = "hidden";
         target.dataset.carried = "true";
         const land = () => {
@@ -464,27 +473,34 @@ const dropdowns = [
             [
               {
                 transform: "none",
+                opacity: 1,
                 color: source.color,
                 textDecorationColor: source.line,
               },
               {
                 transform: `translate(${to.left - source.rect.left}px, ${to.top - source.rect.top}px)`,
+                opacity: 1,
                 color: getComputedStyle(target).color,
                 textDecorationColor: underline(target),
               },
             ],
             {
               duration: moveDuration,
-              delay,
+              delay: start,
               easing: moveEasing,
-              fill: "both",
+              fill: first ? "both" : "forwards",
             },
           )
           .finished.then(land)
           .catch(land);
+        return start;
       }
 
+      let shownKind = kind;
+
       function showArtists(artists: Artist[]) {
+        const kindChanged = shownKind !== kind;
+        shownKind = kind;
         if (!list || !status) return;
         list
           .querySelectorAll(".artist-flying")
@@ -503,9 +519,10 @@ const dropdowns = [
         const start = leaving.length > 0 ? fadeDuration : 0;
 
         const listRect = list.getBoundingClientRect();
-        const sources = reducedMotion
-          ? new Map<string, NameSource[]>()
-          : nameSources(leaving);
+        const sources =
+          reducedMotion || !kindChanged
+            ? new Map<string, NameSource[]>()
+            : nameSources(leaving);
         const leavingState = leaving.map((item) => ({
           item,
           rect: item.getBoundingClientRect(),
@@ -587,14 +604,23 @@ const dropdowns = [
           const delay = start + (delays.get(artists[index].key) ?? 0);
           const before = first.get(item);
           if (!before) {
-            fadeIn(item, 0, delay);
-            carryName(
+            const carried = carryName(
               item,
               artists[index].artist ?? artists[index].name,
               sources,
               listRect,
               delay,
             );
+            if (kindChanged) {
+              fadeIn(
+                item,
+                0,
+                (carried ?? delay) + moveDuration * 0.45,
+                moveDuration * 0.55,
+              );
+            } else {
+              fadeIn(item, 0, delay);
+            }
             return;
           }
           const after = item.getBoundingClientRect();
