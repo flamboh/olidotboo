@@ -2,6 +2,7 @@ import * as Lightbox from "@ramka/react/lightbox";
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -484,6 +485,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const styledMorphNodes = useRef<HTMLElement[]>([]);
   const morphFallbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const openFreezeCleanup = useRef<(() => void) | null>(null);
+  const openingPending = useRef(false);
   const calmCleanup = useRef<(() => void) | null>(null);
   const calmTileRef = useRef<HTMLElement | null>(null);
   const pendingHandoff = useRef<{
@@ -493,6 +495,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const [openToken, setOpenToken] = useState(0);
 
   const [lightbox] = useState(() => Lightbox.createHandle());
+  const workIds = useMemo(() => works.map((work) => work.id), [works]);
   const layout = bentoLayout(works.length);
   const hiddenWorks = works.slice(layout.tiles.length);
 
@@ -821,7 +824,10 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     document.documentElement.dataset.lightboxInstantClose = "";
     clearMorphAnimations();
     delete document.documentElement.dataset.designMorph;
-    if (lightbox.isOpen) {
+    if (
+      lightbox.isOpen ||
+      Boolean(document.querySelector("[data-ramka-content]"))
+    ) {
       lightbox.close();
     } else {
       instantClosing.current = false;
@@ -1018,7 +1024,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   startCloseRef.current = startCloseMorph;
 
   useLayoutEffect(() => {
-    if (openToken === 0 || !lightbox.isOpen) return;
+    if (openToken === 0 || !openingPending.current) return;
+    openingPending.current = false;
     const gen = ++morphGen.current;
     const content = document.querySelector<HTMLElement>("[data-ramka-content]");
     const backdrop = document.querySelector<HTMLElement>(
@@ -1241,6 +1248,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   return (
     <Lightbox.Root
       handle={lightbox}
+      itemIds={workIds}
       loop
       viewTransition={false}
       morphTo="closest"
@@ -1250,6 +1258,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       ]}
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
+          openingPending.current = true;
           setOpenToken((count) => count + 1);
         }
       }}
