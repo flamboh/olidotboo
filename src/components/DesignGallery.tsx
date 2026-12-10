@@ -657,9 +657,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         .querySelectorAll<HTMLElement>(
           '.design-gallery [style*="view-transition-name"], .design-lightbox [style*="view-transition-name"]',
         )
-        .forEach((element) =>
-          element.style.removeProperty("view-transition-name"),
-        );
+        .forEach((element) => {
+          if (
+            element.style.getPropertyValue("view-transition-name") ===
+            "lightbox-morph"
+          ) {
+            element.style.removeProperty("view-transition-name");
+          }
+        });
     };
     const tick = () => {
       if (generation !== openGeneration.current) return;
@@ -785,6 +790,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       document.removeEventListener("click", onClick, true);
       clearTimeout(openingSafetyTimer.current);
       cancelAnimationFrame(cancelledOpenFrame.current);
+      openGeneration.current += 1;
+      delete document.documentElement.dataset.lightboxInstantClose;
       calmCleanup.current?.();
       calmCleanup.current = null;
       pendingHandoff.current?.cancel();
