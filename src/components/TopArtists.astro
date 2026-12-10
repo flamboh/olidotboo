@@ -267,6 +267,7 @@ const dropdowns = [
         item.appendChild(link);
         if (artist.artist) {
           const by = document.createElement("span");
+          item.classList.add("artist-titled");
           by.className = "artist-name artist-by";
           by.textContent = artist.artist;
           item.appendChild(by);
@@ -904,7 +905,21 @@ const dropdowns = [
     font-variant-numeric: tabular-nums;
   }
 
+  .top-artists :global(.artist-titled) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    justify-content: start;
+    align-items: baseline;
+    column-gap: 0.5rem;
+  }
+
+  .top-artists :global(.artist-titled .artist-count) {
+    grid-area: 1 / 2;
+    margin-top: 0;
+  }
+
   .top-artists :global(.artist-by) {
+    grid-area: 2 / 1 / 3 / -1;
     color: var(--fg-secondary);
     transition: color var(--theme-fade) ease;
   }
