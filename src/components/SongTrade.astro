@@ -128,13 +128,19 @@ import { devOnly } from "@/lib/dev-only";
       ).catch(() => undefined);
     }
 
-    function fadeIn(element: HTMLElement) {
+    function fadeIn(element: HTMLElement, rise = false) {
       element.getAnimations().forEach((animation) => animation.cancel());
       if (reducedMotion) return;
       element.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 320,
+        duration: rise ? 450 : 320,
         easing: "ease",
       });
+      if (rise) {
+        element.animate(
+          [{ transform: "translateY(4px)" }, { transform: "none" }],
+          { duration: 600, easing: settle },
+        );
+      }
     }
 
     function say(text: string, error = false) {
@@ -166,7 +172,7 @@ import { devOnly } from "@/lib/dev-only";
         result.inert = false;
         say(describeTrade(trade));
       });
-      fadeIn(status);
+      fadeIn(status, true);
     }
 
     async function fail(text: string) {
@@ -177,7 +183,7 @@ import { devOnly } from "@/lib/dev-only";
         say(text, true);
       });
       result.getAnimations().forEach((animation) => animation.cancel());
-      fadeIn(status);
+      fadeIn(status, true);
     }
 
     form.addEventListener("submit", async (event) => {
@@ -194,7 +200,7 @@ import { devOnly } from "@/lib/dev-only";
         if (art) art.hidden = false;
         say("Trading…");
       });
-      fadeIn(status);
+      fadeIn(status, true);
       if (opening) fadeIn(result);
       const shown = wait(reducedMotion ? 0 : 480);
       try {
