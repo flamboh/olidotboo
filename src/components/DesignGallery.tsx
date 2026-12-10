@@ -640,22 +640,31 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const generation = openGeneration.current;
     const until = performance.now() + 1500;
     const root = document.documentElement;
+    const clearStaleMarkers = () => {
+      if (generation !== openGeneration.current) return;
+      if (instantClosing.current || lightbox.isOpen) return;
+      delete root.dataset.lightboxInstantClose;
+      const running = (document as ActiveViewTransitionDocument)
+        .activeViewTransition;
+      if (running) {
+        running.finished.then(clearStaleMarkers, clearStaleMarkers);
+        return;
+      }
+      for (const name of staleTransitionAttributes) {
+        root.removeAttribute(name);
+      }
+      document
+        .querySelectorAll<HTMLElement>(
+          '.design-gallery [style*="view-transition-name"], .design-lightbox [style*="view-transition-name"]',
+        )
+        .forEach((element) =>
+          element.style.removeProperty("view-transition-name"),
+        );
+    };
     const tick = () => {
       if (generation !== openGeneration.current) return;
       if (performance.now() > until) {
-        if (instantClosing.current || lightbox.isOpen) return;
-        delete root.dataset.lightboxInstantClose;
-        if ((document as ActiveViewTransitionDocument).activeViewTransition) {
-          return;
-        }
-        for (const name of staleTransitionAttributes) {
-          root.removeAttribute(name);
-        }
-        document
-          .querySelectorAll<HTMLElement>('[style*="view-transition-name"]')
-          .forEach((element) =>
-            element.style.removeProperty("view-transition-name"),
-          );
+        clearStaleMarkers();
         return;
       }
       root.dataset.lightboxInstantClose = "";
