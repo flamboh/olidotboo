@@ -208,6 +208,10 @@
   opacity: 1;
 }
 
+:root[data-design-morph] .design-lightbox-media {
+  will-change: transform;
+}
+
 :root[data-design-morph="closing"] .design-lightbox-slides {
   position: relative;
   z-index: 2;

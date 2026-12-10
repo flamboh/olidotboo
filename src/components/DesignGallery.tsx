@@ -43,8 +43,6 @@ interface MorphSession {
   from: Box;
   to: Box;
   layout: Box;
-  fromRadius: number;
-  toRadius: number;
   fromOpacity: [number, number];
   toOpacity: [number, number];
   fadeOutMedia: boolean;
@@ -64,31 +62,20 @@ type VideoWithFrameCallback = HTMLVideoElement & {
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
+type WorkVideo = NonNullable<GalleryWork["video"]>;
+
 const heroSizes = "(max-width: 640px) 100vw, 360px";
 const tileSizes = "(max-width: 640px) 50vw, 240px";
 const openMorphDuration = 320;
 const closeMorphDuration = 280;
 const keepOpenTargets =
   ".design-lightbox-media, .design-lightbox-caption, button, a";
-const closingBlockedKeys = new Set([
-  "Escape",
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "Home",
-  "End",
-  "PageUp",
-  "PageDown",
-  "Tab",
-  "Enter",
-  " ",
-  "+",
-  "=",
-  "-",
-  "_",
-  "0",
-]);
+const closingBlockedKeys = new Set(
+  "Escape ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Tab Enter + = - _ 0".split(
+    " ",
+  ),
+);
+closingBlockedKeys.add(" ");
 
 function cubicBezierEasing(x1: number, y1: number, x2: number, y2: number) {
   const sample = (t: number, p1: number, p2: number) =>
@@ -135,12 +122,6 @@ function toBox(rect: DOMRect): Box {
   };
 }
 
-function readBorderRadiusPx(element: HTMLElement | null) {
-  if (!element) return 0;
-  const parsed = Number.parseFloat(getComputedStyle(element).borderRadius);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
 function morphInnerElements(media: HTMLElement) {
   return Array.from(media.children).filter(
     (node): node is HTMLElement =>
@@ -156,10 +137,8 @@ function applyMorphFrame(session: MorphSession, progress: number) {
   const lh = Math.max(1, session.layout.height);
   const sx = box.width / lw;
   const sy = box.height / lh;
-  const radius = lerp(session.fromRadius, session.toRadius, q);
 
   session.mediaEl.style.transform = `translate(${fmt(box.left - session.layout.left)}px, ${fmt(box.top - session.layout.top)}px) scale(${fmt(sx)}, ${fmt(sy)})`;
-  session.mediaEl.style.borderRadius = `${fmt(radius / Math.max(sx, 0.05))}px / ${fmt(radius / Math.max(sy, 0.05))}px`;
 
   const k = Math.max(sx, sy);
   const innerTransform = `translate(${fmt((((box.width - k * lw) / 2) * lw) / box.width)}px, ${fmt((((box.height - k * lh) / 2) * lh) / box.height)}px) scale(${fmt((k * lw) / box.width)}, ${fmt((k * lh) / box.height)})`;
@@ -183,12 +162,7 @@ function applyMorphFrame(session: MorphSession, progress: number) {
 }
 
 function clearMorphStyles(session: MorphSession) {
-  for (const prop of [
-    "transform",
-    "transform-origin",
-    "border-radius",
-    "opacity",
-  ]) {
+  for (const prop of ["transform", "transform-origin", "opacity"]) {
     session.mediaEl.style.removeProperty(prop);
   }
   for (const inner of session.innerNodes) {
@@ -258,8 +232,6 @@ function Chevron({ path }: { path: string }) {
     </svg>
   );
 }
-
-type WorkVideo = NonNullable<GalleryWork["video"]>;
 
 const seekableSources = new Map<string, Promise<string>>();
 const resolvedSeekableSources = new Map<string, string>();
@@ -463,9 +435,10 @@ function pinCaptionToMedia(content: HTMLElement) {
     "[data-ramka-item][data-active] .design-lightbox-media",
   );
   if (!media) return;
-  const bottom = media.getBoundingClientRect().bottom;
-  const top = content.getBoundingClientRect().top;
-  content.style.setProperty("--caption-top", `${bottom - top}px`);
+  content.style.setProperty(
+    "--caption-top",
+    `${media.getBoundingClientRect().bottom - content.getBoundingClientRect().top}px`,
+  );
 }
 
 function pinCaptionOnResize(content: HTMLElement | null) {
@@ -506,6 +479,180 @@ function afterVideoFrame(video: HTMLVideoElement, callback: () => void) {
     cancelAnimationFrame(rafA);
     cancelAnimationFrame(rafB);
   };
+}
+
+function createCalmReturn(
+  grid: HTMLElement,
+  tile: HTMLElement,
+  keyboard: boolean,
+  onClear: () => void,
+) {
+  const clearTileReturn = () => {
+    delete tile.dataset.returning;
+    delete tile.dataset.returnLabel;
+    delete tile.dataset.labelFade;
+  };
+  if (keyboard) {
+    let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+    const raf = requestAnimationFrame(() => {
+      delete tile.dataset.returning;
+      delete tile.dataset.returnLabel;
+      fadeTimer = setTimeout(() => delete tile.dataset.labelFade, 400);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(fadeTimer);
+    };
+  }
+  const ac = new AbortController();
+  const pointerAc = new AbortController();
+  let startPointer: { x: number; y: number } | null = null;
+  let labelDelay: ReturnType<typeof setTimeout> | undefined;
+  let labelFade: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    clearTimeout(labelDelay);
+    clearTimeout(labelFade);
+    ac.abort();
+    pointerAc.abort();
+  };
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Tab") return;
+      cleanup();
+      onClear();
+      delete grid.dataset.focusReturn;
+      clearTileReturn();
+    },
+    { capture: true, signal: ac.signal },
+  );
+  grid.addEventListener("focusout", () => delete grid.dataset.focusReturn, {
+    once: true,
+    signal: ac.signal,
+  });
+  tile.addEventListener(
+    "pointerleave",
+    () => {
+      clearTileReturn();
+      pointerAc.abort();
+    },
+    { signal: pointerAc.signal },
+  );
+  tile.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!startPointer) {
+        startPointer = { x: event.clientX, y: event.clientY };
+        return;
+      }
+      if (
+        Math.hypot(
+          event.clientX - startPointer.x,
+          event.clientY - startPointer.y,
+        ) >= 6
+      ) {
+        clearTileReturn();
+        pointerAc.abort();
+      }
+    },
+    { signal: pointerAc.signal },
+  );
+  if (matchMedia("(hover: none)").matches && !prefersReducedMotion()) {
+    labelDelay = setTimeout(() => {
+      delete tile.dataset.returnLabel;
+      labelFade = setTimeout(() => delete tile.dataset.labelFade, 420);
+    }, 140);
+  }
+  return cleanup;
+}
+
+function createTileHandoff(
+  video: HTMLVideoElement,
+  freeze: HTMLCanvasElement | null,
+  onClear: () => void,
+) {
+  let released = false;
+  let finished = false;
+  let cancelled = false;
+  let stopFrameWait: (() => void) | null = null;
+  let seekTimer: ReturnType<typeof setTimeout> | undefined;
+  let playSafetyTimer: ReturnType<typeof setTimeout> | undefined;
+  let fallbackReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const clearFreeze = () => {
+    clearTimeout(playSafetyTimer);
+    stopFrameWait?.();
+    stopFrameWait = null;
+    freeze?.remove();
+    onClear();
+  };
+
+  const finishPlayback = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(seekTimer);
+    clearTimeout(fallbackReleaseTimer);
+    video.removeEventListener("seeked", onSeeked);
+    delete video.dataset.held;
+    const box = video.getBoundingClientRect();
+    if (
+      !(box.bottom > 0 && box.top < window.innerHeight) ||
+      prefersReducedMotion()
+    ) {
+      clearFreeze();
+      return;
+    }
+    video.dataset.playing = "";
+    if (freeze) playSafetyTimer = setTimeout(clearFreeze, 600);
+    video
+      .play()
+      .then(() => {
+        if (freeze && !cancelled && !stopFrameWait) {
+          stopFrameWait = afterVideoFrame(video, clearFreeze);
+        }
+      })
+      .catch(() => clearFreeze());
+  };
+
+  const onSeeked = () => {
+    if (
+      !video.seeking &&
+      video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+    ) {
+      finishPlayback();
+    }
+  };
+
+  const handoff = {
+    release: () => {
+      if (released) return;
+      released = true;
+      clearTimeout(fallbackReleaseTimer);
+      if (
+        !video.seeking &&
+        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
+        finishPlayback();
+      } else {
+        video.addEventListener("seeked", onSeeked);
+        seekTimer = setTimeout(finishPlayback, 700);
+      }
+    },
+    cancel: () => {
+      released = true;
+      finished = true;
+      cancelled = true;
+      clearTimeout(seekTimer);
+      clearTimeout(playSafetyTimer);
+      clearTimeout(fallbackReleaseTimer);
+      video.removeEventListener("seeked", onSeeked);
+      delete video.dataset.held;
+      clearFreeze();
+    },
+  };
+
+  fallbackReleaseTimer = setTimeout(handoff.release, 1200);
+  return handoff;
 }
 
 export default function DesignGallery({ works }: { works: GalleryWork[] }) {
@@ -627,179 +774,15 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const grid = gridRef.current;
     const tile = calmTileRef.current;
     if (!grid || !tile) return;
-
-    const clearTileReturn = () => {
-      delete tile.dataset.returning;
-      delete tile.dataset.returnLabel;
-      delete tile.dataset.labelFade;
-    };
-
-    if (openClickMeta.current.keyboard) {
-      let fadeTimer: ReturnType<typeof setTimeout> | undefined;
-      const raf = requestAnimationFrame(() => {
-        delete tile.dataset.returning;
-        delete tile.dataset.returnLabel;
-        fadeTimer = setTimeout(() => delete tile.dataset.labelFade, 400);
-      });
-      calmCleanup.current = () => {
-        cancelAnimationFrame(raf);
-        clearTimeout(fadeTimer);
-      };
-      return;
-    }
-
-    const ac = new AbortController();
-    const pointerAc = new AbortController();
-    let startPointer: { x: number; y: number } | null = null;
-    let labelDelayTimer: ReturnType<typeof setTimeout> | undefined;
-    let labelFadeTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const cleanup = () => {
-      clearTimeout(labelDelayTimer);
-      clearTimeout(labelFadeTimer);
-      ac.abort();
-      pointerAc.abort();
-    };
-
-    document.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key !== "Tab") return;
-        cleanup();
+    calmCleanup.current = createCalmReturn(
+      grid,
+      tile,
+      openClickMeta.current.keyboard,
+      () => {
         calmCleanup.current = null;
         calmTileRef.current = null;
-        delete grid.dataset.focusReturn;
-        clearTileReturn();
       },
-      { capture: true, signal: ac.signal },
     );
-    grid.addEventListener("focusout", () => delete grid.dataset.focusReturn, {
-      once: true,
-      signal: ac.signal,
-    });
-    tile.addEventListener(
-      "pointerleave",
-      () => {
-        clearTileReturn();
-        pointerAc.abort();
-      },
-      { signal: pointerAc.signal },
-    );
-    tile.addEventListener(
-      "pointermove",
-      (event) => {
-        if (!startPointer) {
-          startPointer = { x: event.clientX, y: event.clientY };
-          return;
-        }
-        if (
-          Math.hypot(
-            event.clientX - startPointer.x,
-            event.clientY - startPointer.y,
-          ) >= 6
-        ) {
-          clearTileReturn();
-          pointerAc.abort();
-        }
-      },
-      { signal: pointerAc.signal },
-    );
-
-    if (matchMedia("(hover: none)").matches && !prefersReducedMotion()) {
-      labelDelayTimer = setTimeout(() => {
-        delete tile.dataset.returnLabel;
-        labelFadeTimer = setTimeout(() => delete tile.dataset.labelFade, 420);
-      }, 140);
-    }
-
-    calmCleanup.current = cleanup;
-  };
-
-  const setupTileHandoff = (
-    video: HTMLVideoElement,
-    freeze: HTMLCanvasElement | null,
-  ) => {
-    pendingHandoff.current?.cancel();
-    let released = false;
-    let finished = false;
-    let stopFrameWait: (() => void) | null = null;
-    let seekTimer: ReturnType<typeof setTimeout> | undefined;
-    let playSafetyTimer: ReturnType<typeof setTimeout> | undefined;
-    let fallbackReleaseTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const clearFreeze = () => {
-      clearTimeout(playSafetyTimer);
-      stopFrameWait?.();
-      stopFrameWait = null;
-      freeze?.remove();
-      if (pendingHandoff.current === handoff) pendingHandoff.current = null;
-    };
-
-    const finishPlayback = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(seekTimer);
-      clearTimeout(fallbackReleaseTimer);
-      video.removeEventListener("seeked", onSeeked);
-      delete video.dataset.held;
-      const box = video.getBoundingClientRect();
-      if (
-        !(box.bottom > 0 && box.top < window.innerHeight) ||
-        prefersReducedMotion()
-      ) {
-        clearFreeze();
-        return;
-      }
-      video.dataset.playing = "";
-      if (freeze) playSafetyTimer = setTimeout(clearFreeze, 600);
-      video
-        .play()
-        .then(() => {
-          if (freeze && pendingHandoff.current === handoff) {
-            stopFrameWait = afterVideoFrame(video, clearFreeze);
-          }
-        })
-        .catch(() => clearFreeze());
-    };
-
-    const onSeeked = () => {
-      if (
-        !video.seeking &&
-        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-      ) {
-        finishPlayback();
-      }
-    };
-
-    const handoff = {
-      release: () => {
-        if (released) return;
-        released = true;
-        clearTimeout(fallbackReleaseTimer);
-        if (
-          !video.seeking &&
-          video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-        ) {
-          finishPlayback();
-        } else {
-          video.addEventListener("seeked", onSeeked);
-          seekTimer = setTimeout(finishPlayback, 700);
-        }
-      },
-      cancel: () => {
-        released = true;
-        finished = true;
-        clearTimeout(seekTimer);
-        clearTimeout(playSafetyTimer);
-        clearTimeout(fallbackReleaseTimer);
-        video.removeEventListener("seeked", onSeeked);
-        delete video.dataset.held;
-        clearFreeze();
-      },
-    };
-
-    fallbackReleaseTimer = setTimeout(handoff.release, 1200);
-    pendingHandoff.current = handoff;
   };
 
   const prepareVideoCloseHandoff = (
@@ -863,7 +846,11 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         if (tileFreeze) tileMedia.appendChild(tileFreeze);
       }
       seekWhenReady(source, time);
-      setupTileHandoff(source, tileFreeze);
+      pendingHandoff.current?.cancel();
+      const handoff = createTileHandoff(source, tileFreeze, () => {
+        if (pendingHandoff.current === handoff) pendingHandoff.current = null;
+      });
+      pendingHandoff.current = handoff;
     };
 
     if (deferCapture && !prefersReducedMotion()) {
@@ -912,6 +899,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const startMorphSession = (
     config: Omit<MorphSession, "lastQ" | "rafId">,
     onComplete: () => void,
+    applyInitialFrame: boolean,
   ) => {
     stopMorphSession(false);
     config.mediaEl.style.transformOrigin = "0 0";
@@ -921,9 +909,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     morphPhase.current = session.phase;
     document.documentElement.dataset.designMorph = session.phase;
 
-    if (session.phase === "opening" || timelineNow() <= session.startTime) {
-      applyMorphFrame(session, 0);
-    }
+    if (applyInitialFrame) applyMorphFrame(session, 0);
 
     const tick = () => {
       if (morphSession.current !== session) return;
@@ -981,26 +967,23 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     let from: Box;
     let to: Box;
     let layoutRect: Box;
-    let fromRadius: number;
-    let toRadius: number;
     let fromOpacity: [number, number];
     let chromeNodes: HTMLElement[];
     let innerNodes: HTMLElement[];
     let startTime = timelineNow();
-
-    if (
+    const reuseOpenSession = Boolean(
       openSession &&
       window.innerWidth === openSession.viewport[0] &&
-      window.innerHeight === openSession.viewport[1]
-    ) {
+      window.innerHeight === openSession.viewport[1],
+    );
+
+    if (reuseOpenSession && openSession) {
       cancelAnimationFrame(openSession.rafId);
       morphSession.current = null;
       const q = openSession.lastQ;
       from = lerpBox(openSession.from, openSession.to, q);
       to = openSession.from;
       layoutRect = openSession.layout;
-      fromRadius = lerp(openSession.fromRadius, openSession.toRadius, q);
-      toRadius = openSession.fromRadius;
       fromOpacity = [
         lerp(openSession.fromOpacity[0], openSession.toOpacity[0], q),
         lerp(openSession.fromOpacity[1], openSession.toOpacity[1], q),
@@ -1009,7 +992,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       innerNodes = openSession.innerNodes;
       startTime = openSession.lastTickTime;
     } else {
-      const currentRect = toBox(mediaEl.getBoundingClientRect());
+      from = toBox(mediaEl.getBoundingClientRect());
       chromeNodes = Array.from(
         content.querySelectorAll<HTMLElement>(".design-lightbox-chrome"),
       );
@@ -1022,17 +1005,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       tile.scrollIntoView({ behavior: "instant", block: "nearest" });
       layoutRect = toBox(mediaEl.getBoundingClientRect());
       to = toBox(tileMedia.getBoundingClientRect());
-      toRadius = readBorderRadiusPx(tileMedia);
-      const rawProgress = Math.max(
-        0,
-        Math.min(
-          1,
-          (currentRect.width - to.width) /
-            Math.max(1, layoutRect.width - to.width),
-        ),
-      );
-      from = currentRect;
-      fromRadius = lerp(toRadius, readBorderRadiusPx(mediaEl), rawProgress);
       innerNodes = morphInnerElements(mediaEl);
     }
 
@@ -1067,8 +1039,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         from,
         to,
         layout: layoutRect,
-        fromRadius,
-        toRadius,
         fromOpacity,
         toOpacity: [0, 0],
         fadeOutMedia: !ownTile,
@@ -1081,6 +1051,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         viewport: [window.innerWidth, window.innerHeight],
       },
       finishInstantClose,
+      !reuseOpenSession && timelineNow() <= startTime,
     );
   };
 
@@ -1182,8 +1153,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         from,
         to: layoutRect,
         layout: layoutRect,
-        fromRadius: readBorderRadiusPx(tileMedia),
-        toRadius: readBorderRadiusPx(mediaEl),
         fromOpacity: [0, 0],
         toOpacity: [1, 1],
         fadeOutMedia: false,
@@ -1200,6 +1169,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         pinCaptionToMedia(content);
         playActiveLightboxVideo();
       },
+      true,
     );
   }, [openToken]);
 
