@@ -97,6 +97,59 @@ export async function getTopTracks(apiKey: string) {
   });
 }
 
+interface SimilarResponse {
+  similarartists?: { artist?: Array<{ name?: string }> };
+  error?: number;
+  message?: string;
+}
+
+interface TopTagsResponse {
+  toptags?: { tag?: Array<{ name?: string; count?: number }> };
+  error?: number;
+  message?: string;
+}
+
+interface TagArtistsResponse {
+  topartists?: { artist?: Array<{ name?: string }> };
+  error?: number;
+  message?: string;
+}
+
+function names(items: Array<{ name?: string }> | undefined) {
+  return Array.isArray(items)
+    ? items.flatMap((item) => (item.name ? [item.name] : []))
+    : [];
+}
+
+export async function getSimilarArtists(artist: string, apiKey: string) {
+  const data = await request<SimilarResponse>(
+    { method: "artist.getsimilar", artist, autocorrect: "1", limit: "100" },
+    apiKey,
+  );
+  return names(data.similarartists?.artist);
+}
+
+export async function getArtistTags(artist: string, apiKey: string) {
+  const data = await request<TopTagsResponse>(
+    { method: "artist.gettoptags", artist, autocorrect: "1" },
+    apiKey,
+  );
+  const tags = data.toptags?.tag;
+  return Array.isArray(tags)
+    ? tags.flatMap((tag) =>
+        tag.name ? [{ name: tag.name, count: Number(tag.count) || 0 }] : [],
+      )
+    : [];
+}
+
+export async function getTagArtists(tag: string, apiKey: string) {
+  const data = await request<TagArtistsResponse>(
+    { method: "tag.gettopartists", tag, limit: "500" },
+    apiKey,
+  );
+  return names(data.topartists?.artist);
+}
+
 export function isPeriod(value: string): value is Period {
   return value in periods;
 }

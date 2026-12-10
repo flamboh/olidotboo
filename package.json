@@ -12,7 +12,8 @@
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "oxlint",
-    "lint:fix": "oxlint --fix"
+    "lint:fix": "oxlint --fix",
+    "trades": "wrangler d1 execute olidotboo-trades --remote --command \"SELECT created_at, artist, title, url, gave_artist, gave_title, reason FROM trades ORDER BY id DESC LIMIT 50\""
   },
   "dependencies": {
     "@astrojs/cloudflare": "13.7.0",
