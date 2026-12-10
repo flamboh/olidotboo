@@ -2,12 +2,22 @@
 const dropdowns = [
   {
     name: "count",
-    lead: "Top",
-    label: "Number of artists",
+    lead: null,
+    label: "How many",
     selected: "4",
     options: [4, 8].map((count) => ({
       value: String(count),
-      text: `${count} artists`,
+      text: `Top ${count}`,
+    })),
+  },
+  {
+    name: "kind",
+    lead: "",
+    label: "What to rank",
+    selected: "artists",
+    options: ["artists", "tracks", "albums"].map((kind) => ({
+      value: kind,
+      text: kind,
     })),
   },
   {
@@ -28,7 +38,9 @@ const dropdowns = [
     {
       dropdowns.map((dropdown) => (
         <>
-          <span class="label top-artists-text">{dropdown.lead}</span>
+          {dropdown.lead !== null && (
+            <span class="label top-artists-text">{dropdown.lead}</span>
+          )}
           <div class="dropdown" data-dropdown={dropdown.name}>
             <button
               class="dropdown-trigger"
@@ -94,8 +106,10 @@ const dropdowns = [
 
   interface Artist {
     name: string;
+    artist?: string;
     playcount: number;
     url: string;
+    key: string;
   }
 
   document
@@ -118,6 +132,7 @@ const dropdowns = [
       let requestId = 0;
       let period = "180";
       let count = 4;
+      let kind = "artists";
 
       function setupDropdown(
         dropdown: HTMLElement,
@@ -172,31 +187,41 @@ const dropdowns = [
         });
       }
 
-      function loadArtists(period: string) {
-        let request = requests.get(period);
+      function loadArtists(kind: string, period: string) {
+        const id = `${kind}/${period}`;
+        let request = requests.get(id);
         if (!request) {
-          request = fetch(`/api/top-artists?period=${period}&limit=8`)
+          request = fetch(
+            `/api/top-artists?kind=${kind}&period=${period}&limit=8`,
+          )
             .then(async (response) => {
-              if (!response.ok) throw new Error("Unable to load top artists");
-              const data = (await response.json()) as { artists?: Artist[] };
-              if (!Array.isArray(data.artists)) {
+              if (!response.ok) throw new Error("Unable to load top list");
+              const data = (await response.json()) as {
+                items?: Omit<Artist, "key">[];
+              };
+              if (!Array.isArray(data.items)) {
                 throw new Error("Invalid response");
               }
-              return data.artists;
+              return data.items.map((item) => ({
+                ...item,
+                key: `${kind}/${item.artist ?? ""}/${item.name}`,
+              }));
             })
             .catch((error: unknown) => {
-              requests.delete(period);
+              requests.delete(id);
               throw error;
             });
-          requests.set(period, request);
+          requests.set(id, request);
         }
         return request;
       }
 
-      function prefetchOtherPeriods(period: string) {
+      function prefetchOtherPeriods(kind: string, period: string) {
         periodOptions.forEach((option) => {
           const other = option.dataset.value;
-          if (other && other !== period) loadArtists(other).catch(() => {});
+          if (other && other !== period) {
+            loadArtists(kind, other).catch(() => {});
+          }
         });
       }
 
@@ -207,7 +232,7 @@ const dropdowns = [
         const playcount = document.createElement("span");
         const label = document.createElement("span");
         item.className = "artist-item";
-        item.dataset.artist = artist.name;
+        item.dataset.artist = artist.key;
         link.className = "artist-name";
         count.className = "artist-count";
         playcount.className = "artist-playcount";
@@ -219,6 +244,16 @@ const dropdowns = [
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.textContent = artist.name;
+        if (artist.artist) {
+          const by = document.createElement("span");
+          by.className = "artist-by";
+          by.textContent = artist.artist;
+          const dot = document.createElement("span");
+          dot.className = "artist-dot";
+          dot.textContent = " · ";
+          count.appendChild(by);
+          count.appendChild(dot);
+        }
         count.appendChild(playcount);
         count.appendChild(label);
         item.appendChild(link);
@@ -364,7 +399,7 @@ const dropdowns = [
       function showArtists(artists: Artist[]) {
         if (!list || !status) return;
         const existing = currentItems();
-        const nextNames = new Set(artists.map((artist) => artist.name));
+        const nextNames = new Set(artists.map((artist) => artist.key));
         const leaving = [...existing]
           .filter(([name]) => !nextNames.has(name))
           .map(([, item]) => item);
@@ -413,7 +448,7 @@ const dropdowns = [
         }
 
         const items = artists.map(
-          (artist) => existing.get(artist.name) ?? createItem(artist),
+          (artist) => existing.get(artist.key) ?? createItem(artist),
         );
         list.replaceChildren(
           ...items,
@@ -448,11 +483,11 @@ const dropdowns = [
 
         const delays = cascadeDelays(
           [...existing.keys()],
-          artists.map((artist) => artist.name),
+          artists.map((artist) => artist.key),
           cascadeStep,
         );
         items.forEach((item, index) => {
-          const delay = start + (delays.get(artists[index].name) ?? 0);
+          const delay = start + (delays.get(artists[index].key) ?? 0);
           const before = first.get(item);
           if (!before) {
             fadeIn(item, 0, delay);
@@ -498,7 +533,7 @@ const dropdowns = [
         }
         list.replaceChildren();
         list.setAttribute("aria-busy", "false");
-        status.textContent = "Top artists unavailable";
+        status.textContent = `Top ${kind} unavailable`;
         status.hidden = false;
         if (!reducedMotion) {
           status.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -513,10 +548,10 @@ const dropdowns = [
         list?.setAttribute("aria-busy", "true");
 
         try {
-          const artists = await loadArtists(period);
+          const artists = await loadArtists(kind, period);
           if (currentRequest !== requestId) return;
           showArtists(artists.slice(0, count));
-          prefetchOtherPeriods(period);
+          prefetchOtherPeriods(kind, period);
         } catch {
           if (currentRequest !== requestId) return;
           await showError(currentRequest);
@@ -529,6 +564,8 @@ const dropdowns = [
           setupDropdown(dropdown, (value) => {
             if (dropdown.dataset.dropdown === "count") {
               count = Number(value);
+            } else if (dropdown.dataset.dropdown === "kind") {
+              kind = value;
             } else {
               period = value;
             }
@@ -690,6 +727,23 @@ const dropdowns = [
     color: var(--fg-tertiary);
     font-size: var(--text-small);
     font-variant-numeric: tabular-nums;
+  }
+
+  .top-artists :global(.artist-count) {
+    display: flex;
+    white-space: nowrap;
+  }
+
+  .top-artists :global(.artist-by) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-artists :global(.artist-dot),
+  .top-artists :global(.artist-playcount) {
+    flex: none;
+    white-space: pre;
   }
 
   .top-artists :global(.artist-plays) {

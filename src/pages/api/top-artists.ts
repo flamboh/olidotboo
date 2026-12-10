@@ -1,6 +1,6 @@
 import { LASTFM_API_KEY } from "astro:env/server";
 import type { APIRoute } from "astro";
-import { getTopArtists, isLimit, isPeriod } from "@/lib/lastfm";
+import { getTop, isKind, isLimit, isPeriod } from "@/lib/lastfm";
 
 export const prerender = false;
 
@@ -8,6 +8,13 @@ export const GET: APIRoute = async ({ request }) => {
   const params = new URL(request.url).searchParams;
   const period = params.get("period") ?? "180";
   const limit = params.get("limit") ?? "4";
+  const kind = params.get("kind") ?? "artists";
+  if (!isKind(kind)) {
+    return Response.json(
+      { error: "Kind must be artists, tracks, or albums" },
+      { status: 400 },
+    );
+  }
   if (!isPeriod(period)) {
     return Response.json(
       { error: "Period must be 30, 90, or 180" },
@@ -20,15 +27,18 @@ export const GET: APIRoute = async ({ request }) => {
 
   const cache = await caches.open("top-artists");
   const cacheKey = new Request(
-    new URL(`/api/top-artists?period=${period}&limit=${limit}`, request.url),
+    new URL(
+      `/api/top-artists?kind=${kind}&period=${period}&limit=${limit}`,
+      request.url,
+    ),
   );
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
   try {
-    const artists = await getTopArtists(period, limit, LASTFM_API_KEY);
+    const items = await getTop(kind, period, limit, LASTFM_API_KEY);
     const response = Response.json(
-      { artists, period: Number(period) },
+      { items, kind, period: Number(period) },
       {
         headers: {
           "Cache-Control":
