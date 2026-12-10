@@ -837,6 +837,8 @@ const dropdowns = [
   }
 
   .dropdown-menu {
+    display: flex;
+    flex-direction: column;
     background: var(--bg);
     border: 1px solid var(--border);
     border-top: 0;
@@ -865,7 +867,8 @@ const dropdowns = [
     padding: 0.25rem;
     text-align: left;
     white-space: nowrap;
-    border-radius: 2px;
+    margin: 0;
+    border-radius: 0;
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease;
