@@ -24,7 +24,16 @@ import { devOnly } from "@/lib/dev-only";
   <div class="trade-reply" data-trade-reply>
     <p class="trade-status" role="status" data-trade-status></p>
     <div class="trade-result" hidden data-trade-result>
-      <img alt="" width="56" height="56" hidden data-trade-artwork />
+      <a
+        class="trade-art"
+        target="_blank"
+        rel="noopener noreferrer"
+        tabindex="-1"
+        aria-hidden="true"
+        data-trade-art
+      >
+        <img alt="" width="56" height="56" data-trade-artwork />
+      </a>
       <div class="trade-song">
         <a target="_blank" rel="noopener noreferrer" data-trade-title></a>
         <span class="trade-artist" data-trade-artist></span>
@@ -69,6 +78,7 @@ import { devOnly } from "@/lib/dev-only";
     const reply = root.querySelector<HTMLElement>("[data-trade-reply]");
     const status = root.querySelector<HTMLElement>("[data-trade-status]");
     const result = root.querySelector<HTMLElement>("[data-trade-result]");
+    const art = root.querySelector<HTMLAnchorElement>("[data-trade-art]");
     const artwork = root.querySelector<HTMLImageElement>(
       "[data-trade-artwork]",
     );
@@ -78,6 +88,12 @@ import { devOnly } from "@/lib/dev-only";
     const reducedMotion = matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+
+    const settle = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    function wait(time: number) {
+      return new Promise<void>((done) => setTimeout(done, time));
+    }
 
     function resize(change: () => void) {
       if (!reply || reducedMotion) {
@@ -94,8 +110,31 @@ import { devOnly } from "@/lib/dev-only";
           { height: `${from}px`, overflow: "clip" },
           { height: `${to}px`, overflow: "clip" },
         ],
-        { duration: 520, easing: "cubic-bezier(0.65, 0, 0.35, 1)" },
+        { duration: 460, easing: settle },
       );
+    }
+
+    async function fadeOut(...elements: HTMLElement[]) {
+      if (reducedMotion) return;
+      await Promise.all(
+        elements.map(
+          (element) =>
+            element.animate([{ opacity: 0 }], {
+              duration: 140,
+              easing: "ease",
+              fill: "forwards",
+            }).finished,
+        ),
+      ).catch(() => undefined);
+    }
+
+    function fadeIn(element: HTMLElement) {
+      element.getAnimations().forEach((animation) => animation.cancel());
+      if (reducedMotion) return;
+      element.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 320,
+        easing: "ease",
+      });
     }
 
     function say(text: string, error = false) {
@@ -104,23 +143,41 @@ import { devOnly } from "@/lib/dev-only";
       status.dataset.error = String(error);
     }
 
-    function show(trade: TradeResponse) {
-      if (!result || !title || !artist || !artwork) return;
+    async function loadArtwork(url: string | null) {
+      if (!artwork || !art) return;
+      if (!url) {
+        artwork.removeAttribute("src");
+        return;
+      }
+      artwork.src = url;
+      await Promise.race([artwork.decode().catch(() => undefined), wait(1500)]);
+    }
+
+    async function show(trade: TradeResponse) {
+      if (!status || !result || !title || !artist || !art) return;
       title.textContent = trade.track.title;
       title.href = trade.track.url;
+      art.href = trade.track.url;
       artist.textContent = trade.track.artist;
-      artwork.hidden = !trade.track.artwork;
-      if (trade.track.artwork) artwork.src = trade.track.artwork;
+      await fadeOut(status);
       resize(() => {
+        art.hidden = !trade.track.artwork;
         delete result.dataset.pending;
+        result.inert = false;
         say(describeTrade(trade));
       });
-      if (!reducedMotion) {
-        result.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 420,
-          easing: "ease",
-        });
-      }
+      fadeIn(status);
+    }
+
+    async function fail(text: string) {
+      if (!status || !result) return;
+      await fadeOut(status, result);
+      resize(() => {
+        result.hidden = true;
+        say(text, true);
+      });
+      result.getAnimations().forEach((animation) => animation.cancel());
+      fadeIn(status);
     }
 
     form.addEventListener("submit", async (event) => {
@@ -128,11 +185,18 @@ import { devOnly } from "@/lib/dev-only";
       const url = input.value.trim();
       if (!url || submit.disabled) return;
       submit.disabled = true;
+      const opening = result.hidden;
+      if (status.textContent) await fadeOut(status);
       resize(() => {
         result.hidden = false;
         result.dataset.pending = "true";
+        result.inert = true;
+        if (art) art.hidden = false;
         say("Trading…");
       });
+      fadeIn(status);
+      if (opening) fadeIn(result);
+      const shown = wait(reducedMotion ? 0 : 480);
       try {
         const response = await fetch("/api/trade", {
           method: "POST",
@@ -143,23 +207,18 @@ import { devOnly } from "@/lib/dev-only";
           error?: string;
         };
         if (!response.ok || !data.track) {
-          resize(() => {
-            result.hidden = true;
-            say(
-              data.error ?? "The trade fell through. Try again in a bit.",
-              true,
-            );
-          });
+          await shown;
+          await fail(
+            data.error ?? "The trade fell through. Try again in a bit.",
+          );
           return;
         }
+        await Promise.all([shown, loadArtwork(data.track.artwork)]);
         input.value = "";
         remember(songKey(data.track));
-        show(data);
+        await show(data);
       } catch {
-        resize(() => {
-          result.hidden = true;
-          say("The trade fell through. Try again in a bit.", true);
-        });
+        await fail("The trade fell through. Try again in a bit.");
       } finally {
         submit.disabled = false;
       }
@@ -257,32 +316,85 @@ import { devOnly } from "@/lib/dev-only";
     display: none;
   }
 
-  .trade-result[data-pending="true"] > * {
-    display: none;
-  }
-
-  .trade-result[data-pending="true"]::before {
-    content: "";
-    width: 3.5rem;
-    height: 3.5rem;
-    border-radius: 4px;
-    background: var(--border);
-    transition: background-color var(--theme-fade) ease;
-  }
-
-  img {
+  .trade-art {
     flex: none;
     width: 3.5rem;
     height: 3.5rem;
-    object-fit: cover;
+    overflow: hidden;
     border-radius: 4px;
+    background: var(--border);
     box-shadow: 0 0 0 1px var(--border);
+    transition:
+      background-color var(--theme-fade) ease,
+      box-shadow var(--theme-fade) ease;
+  }
+
+  .trade-art[hidden] {
+    display: none;
+  }
+
+  .trade-result[data-pending="true"] .trade-art {
+    animation: trade-wait 1.4s ease-in-out 0.4s infinite alternate;
+  }
+
+  @keyframes trade-wait {
+    to {
+      opacity: 0.45;
+    }
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.5s ease;
+  }
+
+  img:not([src]) {
+    visibility: hidden;
   }
 
   .trade-song {
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .trade-song > * {
+    transition:
+      color 0.2s ease,
+      text-decoration-color 0.2s ease,
+      opacity 0.45s ease,
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .trade-song > a {
+    transition-delay: 0.08s;
+  }
+
+  .trade-song > span {
+    transition-delay: 0.16s;
+  }
+
+  .trade-result[data-pending="true"] img,
+  .trade-result[data-pending="true"] .trade-song > * {
+    opacity: 0;
+    transition-duration: 0.18s;
+    transition-delay: 0s;
+  }
+
+  .trade-result[data-pending="true"] .trade-song > * {
+    transform: translateY(4px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trade-art,
+    img,
+    .trade-song > * {
+      animation: none !important;
+      transition: none;
+    }
   }
 
   .trade-artist {
