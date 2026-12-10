@@ -149,22 +149,32 @@ const dropdowns = [
           ".dropdown-menu-viewport",
         );
 
+        const menu = dropdown.querySelector<HTMLElement>(".dropdown-menu");
+
+        function fitLine() {
+          if (!trigger || !viewport) return;
+          const from = trigger.getBoundingClientRect();
+          const to = viewport.getBoundingClientRect();
+          viewport.style.setProperty(
+            "--clip-left",
+            `${Math.max(0, from.left - to.left)}px`,
+          );
+          viewport.style.setProperty(
+            "--clip-right",
+            `${Math.max(0, to.right - from.right)}px`,
+          );
+        }
+
         function setOpen(open: boolean) {
-          if (open && trigger && viewport) {
-            const from = trigger.getBoundingClientRect();
-            const to = viewport.getBoundingClientRect();
-            viewport.style.setProperty(
-              "--clip-left",
-              `${Math.max(0, from.left - to.left)}px`,
-            );
-            viewport.style.setProperty(
-              "--clip-right",
-              `${Math.max(0, to.right - from.right)}px`,
-            );
-          }
+          if (open) fitLine();
+          if (menu) menu.inert = !open;
           dropdown.dataset.open = String(open);
           trigger?.setAttribute("aria-expanded", String(open));
         }
+
+        fitLine();
+        if (menu) menu.inert = true;
+        void document.fonts.ready.then(fitLine);
 
         options.forEach((option) => {
           option.addEventListener("click", () => {
@@ -178,6 +188,7 @@ const dropdowns = [
             const before = dropdown.getBoundingClientRect().width;
             if (label) label.textContent = option.textContent?.trim() ?? "";
             const after = dropdown.getBoundingClientRect().width;
+            fitLine();
             if (!reducedMotion && before !== after) {
               const timing = {
                 duration: 360,
@@ -763,6 +774,7 @@ const dropdowns = [
   }
 
   .top-artists-text:empty + .dropdown .dropdown-menu-viewport {
+    --clip-left: 3px;
     left: -3px;
     min-width: calc(100% + 0.25rem + 4px);
   }
@@ -805,35 +817,26 @@ const dropdowns = [
     padding: 0 0 calc(0.5rem - 2px);
     white-space: nowrap;
     background: var(--bg);
-    border-bottom: 2px solid var(--fg-tertiary);
+    border-bottom: 2px solid var(--border);
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease,
-      border-color 0.08s ease 0.3s;
-  }
-
-  .dropdown[data-open="true"] .dropdown-trigger {
-    border-bottom-color: var(--border);
-    transition:
-      color var(--theme-fade) ease,
-      background-color var(--theme-fade) ease,
-      border-color 0s;
+      border-color var(--theme-fade) ease;
   }
 
   .dropdown-menu-viewport {
+    --clip-left: calc(0.25rem + 1px);
+    --clip-right: calc(0.25rem + 1px);
     position: absolute;
     z-index: 2;
-    top: 100%;
+    top: calc(100% - 2px);
     left: calc(-0.25rem - 1px);
     width: max-content;
     min-width: calc(100% + 0.5rem + 2px);
     overflow: hidden;
     pointer-events: none;
-    visibility: hidden;
-    clip-path: inset(0 var(--clip-right, 0px) 0 var(--clip-left, 0px));
-    transition:
-      clip-path 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
-      visibility 0s linear 0.34s;
+    clip-path: inset(0 var(--clip-right) 0 var(--clip-left));
+    transition: clip-path 0.34s cubic-bezier(0.22, 0.8, 0.25, 1);
   }
 
   .dropdown-menu {
@@ -841,9 +844,10 @@ const dropdowns = [
     flex-direction: column;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-top: 0;
+    border-top-width: 2px;
     border-bottom: 2px solid var(--fg-tertiary);
-    transform: translateY(-100%);
+    border-radius: 0 0 4px 4px;
+    transform: translateY(calc(-100% + 2px));
     transition:
       transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
       background-color var(--theme-fade) ease,
@@ -851,10 +855,8 @@ const dropdowns = [
   }
 
   .dropdown[data-open="true"] .dropdown-menu-viewport {
-    visibility: visible;
     pointer-events: auto;
     clip-path: inset(0);
-    transition-delay: 0s;
   }
 
   .dropdown[data-open="true"] .dropdown-menu {
@@ -872,6 +874,10 @@ const dropdowns = [
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease;
+  }
+
+  .dropdown-menu button:last-child {
+    border-radius: 0 0 3px 3px;
   }
 
   .dropdown-menu button:hover {
