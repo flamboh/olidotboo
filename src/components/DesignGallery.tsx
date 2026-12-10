@@ -690,6 +690,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       bindEarlyDismissRef.current();
     };
     const onPointerDown = (event: PointerEvent) => {
+      swallowClickUntil = 0;
       if (openPhase.current === "idle" || !(event.target instanceof Element)) {
         return;
       }
