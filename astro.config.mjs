@@ -38,6 +38,16 @@ export default defineConfig({
   env: {
     schema: {
       LASTFM_API_KEY: envField.string({ context: "server", access: "secret" }),
+      ACCESS_TEAM_DOMAIN: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      ACCESS_AUD: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
     },
   },
   vite: {
