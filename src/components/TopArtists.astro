@@ -159,7 +159,27 @@ const dropdowns = [
                 other.removeAttribute("aria-current");
               }
             });
+            const before = dropdown.getBoundingClientRect().width;
             if (label) label.textContent = option.textContent?.trim() ?? "";
+            const after = dropdown.getBoundingClientRect().width;
+            if (!reducedMotion && before !== after) {
+              const timing = {
+                duration: 360,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              };
+              dropdown.animate(
+                [{ width: `${before}px` }, { width: `${after}px` }],
+                timing,
+              );
+              trigger?.animate(
+                [{ overflow: "clip" }, { overflow: "clip" }],
+                timing,
+              );
+              label?.animate([{ opacity: 0 }, { opacity: 1 }], {
+                duration: 240,
+                easing: "ease",
+              });
+            }
             setOpen(false);
             if (option.dataset.value) onSelect(option.dataset.value);
           });
@@ -722,7 +742,16 @@ const dropdowns = [
   }
 
   .top-artists-text:empty {
-    padding-inline: 0.14em;
+    padding-inline: 0.2em;
+  }
+
+  .top-artists-text:empty + .dropdown .dropdown-menu-viewport {
+    left: -3px;
+    min-width: calc(100% + 0.25rem + 4px);
+  }
+
+  .top-artists-text:empty + .dropdown .dropdown-menu button {
+    padding-left: 2px;
   }
 
   .top-artists-text:first-child {
