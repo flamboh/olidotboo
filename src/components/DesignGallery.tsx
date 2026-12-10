@@ -489,7 +489,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const morphFallbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const openFreezeCleanup = useRef<(() => void) | null>(null);
   const deferredVideoCapture = useRef<(() => void) | null>(null);
-  const deferredVideoCaptureRaf = useRef(0);
+  const deferredVideoCaptureTimer =
+    useRef<ReturnType<typeof setTimeout>>(undefined);
   const suppressGridClickUntil = useRef(0);
   const openingPending = useRef(false);
   const calmCleanup = useRef<(() => void) | null>(null);
@@ -772,20 +773,16 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   };
 
   const flushDeferredVideoCapture = () => {
-    if (deferredVideoCaptureRaf.current) {
-      cancelAnimationFrame(deferredVideoCaptureRaf.current);
-      deferredVideoCaptureRaf.current = 0;
-    }
+    clearTimeout(deferredVideoCaptureTimer.current);
+    deferredVideoCaptureTimer.current = undefined;
     const task = deferredVideoCapture.current;
     deferredVideoCapture.current = null;
     task?.();
   };
 
   const cancelDeferredVideoCapture = () => {
-    if (deferredVideoCaptureRaf.current) {
-      cancelAnimationFrame(deferredVideoCaptureRaf.current);
-      deferredVideoCaptureRaf.current = 0;
-    }
+    clearTimeout(deferredVideoCaptureTimer.current);
+    deferredVideoCaptureTimer.current = undefined;
     deferredVideoCapture.current = null;
   };
 
@@ -847,12 +844,12 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
 
     if (deferCapture && !existingFreeze && !prefersReducedMotion()) {
       deferredVideoCapture.current = completeCapture;
-      deferredVideoCaptureRaf.current = requestAnimationFrame(() => {
-        deferredVideoCaptureRaf.current = 0;
+      deferredVideoCaptureTimer.current = setTimeout(() => {
+        deferredVideoCaptureTimer.current = undefined;
         const task = deferredVideoCapture.current;
         deferredVideoCapture.current = null;
         task?.();
-      });
+      }, 75);
     } else {
       completeCapture();
     }
