@@ -112,14 +112,12 @@ import { devOnly } from "@/lib/dev-only";
       artwork.hidden = !trade.track.artwork;
       if (trade.track.artwork) artwork.src = trade.track.artwork;
       resize(() => {
-        result.hidden = false;
+        delete result.dataset.pending;
         say(describeTrade(trade));
       });
       if (!reducedMotion) {
         result.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: 420,
-          delay: 160,
-          fill: "backwards",
           easing: "ease",
         });
       }
@@ -131,7 +129,8 @@ import { devOnly } from "@/lib/dev-only";
       if (!url || submit.disabled) return;
       submit.disabled = true;
       resize(() => {
-        result.hidden = true;
+        result.hidden = false;
+        result.dataset.pending = "true";
         say("Trading…");
       });
       try {
@@ -144,19 +143,23 @@ import { devOnly } from "@/lib/dev-only";
           error?: string;
         };
         if (!response.ok || !data.track) {
-          resize(() =>
+          resize(() => {
+            result.hidden = true;
             say(
               data.error ?? "The trade fell through. Try again in a bit.",
               true,
-            ),
-          );
+            );
+          });
           return;
         }
         input.value = "";
         remember(songKey(data.track));
         show(data);
       } catch {
-        resize(() => say("The trade fell through. Try again in a bit.", true));
+        resize(() => {
+          result.hidden = true;
+          say("The trade fell through. Try again in a bit.", true);
+        });
       } finally {
         submit.disabled = false;
       }
@@ -252,6 +255,19 @@ import { devOnly } from "@/lib/dev-only";
 
   .trade-result[hidden] {
     display: none;
+  }
+
+  .trade-result[data-pending="true"] > * {
+    display: none;
+  }
+
+  .trade-result[data-pending="true"]::before {
+    content: "";
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 4px;
+    background: var(--border);
+    transition: background-color var(--theme-fade) ease;
   }
 
   img {
