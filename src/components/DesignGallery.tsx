@@ -708,7 +708,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const onClick = (event: Event) => {
       if (performance.now() > swallowClickUntil) return;
       swallowClickUntil = 0;
-      if ((event as MouseEvent).detail === 0) return;
+      if (event instanceof UIEvent && event.detail === 0) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
