@@ -328,16 +328,6 @@ function whenSeeked(video: HTMLVideoElement, time: number, timeout: number) {
   });
 }
 
-function getViewTransitionAnimations() {
-  return document
-    .getAnimations()
-    .filter((animation) =>
-      (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith(
-        "::view-transition",
-      ),
-    );
-}
-
 function afterVideoFrame(video: HTMLVideoElement, callback: () => void) {
   const target = video as VideoWithFrameCallback;
   if (typeof target.requestVideoFrameCallback === "function") {
@@ -378,7 +368,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const abortPreparing = useRef<(() => void) | null>(null);
   const openClickMeta = useRef({ x: 0, y: 0, time: 0, keyboard: false });
   const openingSafetyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const reverseSafetyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const calmCleanup = useRef<(() => void) | null>(null);
   const calmTileRef = useRef<HTMLElement | null>(null);
   const pendingHandoff = useRef<{
@@ -620,7 +609,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
 
   const instantCloseWithoutFlash = () => {
     clearTimeout(openingSafetyTimer.current);
-    clearTimeout(reverseSafetyTimer.current);
     openPhase.current = "idle";
     instantClosing.current = true;
     prepareCalmReturn(activeId.current);
@@ -665,46 +653,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       return;
     }
 
-    openPhase.current = "reversing";
-    clearTimeout(openingSafetyTimer.current);
-    clearTimeout(reverseSafetyTimer.current);
-    reverseSafetyTimer.current = setTimeout(() => {
-      if (openPhase.current === "reversing") instantCloseWithoutFlash();
-    }, 700);
-
-    const applyReversal = () => {
-      if (openPhase.current !== "reversing") return;
-      const running = getViewTransitionAnimations().filter(
-        (animation) => animation.playState === "running",
-      );
-      const maxTime = running.reduce((max, animation) => {
-        const current =
-          typeof animation.currentTime === "number" ? animation.currentTime : 0;
-        return Math.max(max, current);
-      }, 0);
-      if (running.length === 0 || maxTime <= 16) {
-        instantCloseWithoutFlash();
-        return;
-      }
-      for (const animation of running) {
-        animation.playbackRate = -1.35;
-      }
-    };
-
-    const docEl = document.documentElement;
-    const vt = (document as ActiveViewTransitionDocument).activeViewTransition;
-    if (
-      docEl.hasAttribute("data-ramka-vt-composited") ||
-      docEl.hasAttribute("data-ramka-vt-composited-css")
-    ) {
-      applyReversal();
-    } else if (vt) {
-      vt.ready
-        .then(() => queueMicrotask(applyReversal))
-        .catch(() => instantCloseWithoutFlash());
-    } else {
-      applyReversal();
-    }
+    instantCloseWithoutFlash();
   };
 
   const isDoubleClickOfOpen = (event: { clientX: number; clientY: number }) =>
@@ -729,16 +678,28 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       event.stopImmediatePropagation();
       bindEarlyDismissRef.current();
     };
-    const onClick = (event: PointerEvent) => {
+    let swallowClickUntil = 0;
+    const onClick = (event: Event) => {
+      if (performance.now() > swallowClickUntil) return;
+      swallowClickUntil = 0;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const dismiss = () => {
+      swallowClickUntil = performance.now() + 700;
+      bindEarlyDismissRef.current();
+    };
+    const onPointerDown = (event: PointerEvent) => {
       if (openPhase.current === "idle" || !(event.target instanceof Element)) {
         return;
       }
+      if (event.button !== 0) return;
       if (isDoubleClickRef.current(event)) return;
       const content = document.querySelector("[data-ramka-content]");
       if (content?.contains(event.target)) return;
       if (event.target.closest(".design-tile")) return;
       if (!content) {
-        bindEarlyDismissRef.current();
+        dismiss();
         return;
       }
       const under = (element: Element) => {
@@ -756,16 +717,17 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           "[data-ramka-item][data-active] .design-lightbox-media, .design-lightbox-nav, .design-lightbox-caption",
         ),
       ].some(under);
-      if ((close && under(close)) || !occupied) bindEarlyDismissRef.current();
+      if ((close && under(close)) || !occupied) dismiss();
     };
     document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("click", onClick, true);
     return () => {
       stopPreload?.();
       document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("click", onClick, true);
       clearTimeout(openingSafetyTimer.current);
-      clearTimeout(reverseSafetyTimer.current);
       calmCleanup.current?.();
       calmCleanup.current = null;
       pendingHandoff.current?.cancel();
@@ -781,7 +743,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     delete document.documentElement.dataset.lightboxInstantClose;
     if (suppressVt) setSuppressVt(false);
     clearTimeout(openingSafetyTimer.current);
-    clearTimeout(reverseSafetyTimer.current);
     openPhase.current = "preparing";
     openClickMeta.current = {
       x: event.clientX,
@@ -877,7 +838,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       onOpenChangeComplete={(opened) => {
         if (!opened) {
           clearTimeout(openingSafetyTimer.current);
-          clearTimeout(reverseSafetyTimer.current);
           openPhase.current = "idle";
           instantClosing.current = false;
           delete document.documentElement.dataset.lightboxInstantClose;
