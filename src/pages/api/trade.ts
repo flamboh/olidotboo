@@ -2,17 +2,21 @@ import { LASTFM_API_KEY } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import {
+  getArtistPlays,
   getArtistTags,
   getSimilarArtists,
   getTagArtists,
   getTopTracks,
+  getTrackPlays,
 } from "@/lib/lastfm";
 import {
+  howHeard,
   leadArtist,
   normalize,
   parseTrackLink,
   pickTrade,
   readLimited,
+  serviceLink,
   usefulTags,
   type LibraryTrack,
   type Song,
@@ -79,16 +83,32 @@ function getSignals(request: Request, artist: string) {
   );
 }
 
+function creditedArtists(song: Song) {
+  return [...new Set([song.artist, leadArtist(song.artist)])];
+}
+
+async function getPlays(received: Song | null) {
+  if (!received) return { track: 0, artist: 0 };
+  const artists = creditedArtists(received);
+  const [track, artist] = await Promise.all([
+    Promise.all(
+      artists.map((name) =>
+        getTrackPlays(name, received.title, LASTFM_API_KEY),
+      ),
+    ),
+    Promise.all(artists.map((name) => getArtistPlays(name, LASTFM_API_KEY))),
+  ]);
+  return { track: Math.max(...track), artist: Math.max(...artist) };
+}
+
 async function match(
   request: Request,
   library: LibraryTrack[],
   received: Song | null,
 ) {
-  const direct = pickTrade(library, received);
-  if (!received || direct?.reason.kind !== "random") return direct;
-  const artists = [...new Set([received.artist, leadArtist(received.artist)])];
+  if (!received) return pickTrade(library, received);
   const known = await Promise.all(
-    artists.map((artist) => getSignals(request, artist)),
+    creditedArtists(received).map((artist) => getSignals(request, artist)),
   );
   const similar = known.flatMap((signals) => signals?.similar ?? []);
   const close = pickTrade(library, received, { similar, tags: [] });
@@ -145,7 +165,10 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       ),
       getLibrary(request),
     ]);
-    const trade = await match(request, library, received);
+    const [trade, plays] = await Promise.all([
+      match(request, library, received),
+      getPlays(received),
+    ]);
     if (!trade) return fail(502, "I couldn't find a song to trade right now.");
     const listing = await cached(
       request,
@@ -164,11 +187,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         received?.title ?? null,
         trade.track.artist,
         trade.track.title,
-        "tag" in trade.reason
+        trade.reason.kind === "tag"
           ? `tag:${trade.reason.tag}`
-          : "artist" in trade.reason
-            ? `${trade.reason.kind}:${trade.reason.artist}`
-            : trade.reason.kind,
+          : trade.reason.kind === "similar"
+            ? `similar:${trade.reason.artist}`
+            : "random",
       )
       .run();
 
@@ -178,10 +201,10 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         track: {
           artist: trade.track.artist,
           title: trade.track.title,
-          url: listing.url,
+          url: serviceLink(link.host, trade.track) ?? listing.url,
           artwork: listing.artwork,
         },
-        reason: trade.reason,
+        heard: howHeard(plays),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

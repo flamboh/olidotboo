@@ -178,7 +178,6 @@ export function pickRandom<T>(items: T[], random: () => number) {
 }
 
 export type Reason =
-  | { kind: "artist"; artist: string }
   | { kind: "similar"; artist: string }
   | { kind: "tag"; tag: string }
   | { kind: "random" };
@@ -213,15 +212,20 @@ export function usefulTags(
     .map((tag) => tag.name.toLowerCase());
 }
 
+function artistKeys(artist: string) {
+  return [normalize(artist), normalize(leadArtist(artist))].filter(Boolean);
+}
+
 export function pickTrade(
   library: LibraryTrack[],
   received: Song | null,
   signals: Signals = { similar: [], tags: [] },
   random: () => number = Math.random,
 ): Trade | null {
-  const pool = received
-    ? library.filter((track) => !sameSong(track, received))
-    : library;
+  const theirs = new Set(received ? artistKeys(received.artist) : []);
+  const pool = library.filter(
+    (track) => !artistKeys(track.artist).some((key) => theirs.has(key)),
+  );
   if (pool.length === 0) return null;
 
   const byArtist = new Map<string, LibraryTrack[]>();
@@ -230,65 +234,85 @@ export function pickTrade(
     byArtist.set(key, [...(byArtist.get(key) ?? []), track]);
   }
 
-  if (received) {
-    const same =
-      byArtist.get(normalize(received.artist)) ??
-      byArtist.get(normalize(leadArtist(received.artist)));
-    if (same) {
-      const track = pickRandom(same, random);
-      return { track, reason: { kind: "artist", artist: track.artist } };
-    }
+  const close = signals.similar
+    .flatMap((name) => {
+      const tracks = byArtist.get(normalize(name));
+      return tracks ? [tracks] : [];
+    })
+    .slice(0, 3);
+  if (close.length > 0) {
+    const track = pickRandom(pickRandom(close, random), random);
+    return { track, reason: { kind: "similar", artist: track.artist } };
+  }
 
-    const close = signals.similar
-      .flatMap((name) => {
-        const tracks = byArtist.get(normalize(name));
-        return tracks ? [tracks] : [];
-      })
-      .slice(0, 3);
-    if (close.length > 0) {
-      const track = pickRandom(pickRandom(close, random), random);
-      return { track, reason: { kind: "similar", artist: track.artist } };
-    }
-
-    for (const tag of signals.tags) {
-      const artists = new Set(tag.artists.map(normalize));
-      const tagged = [...byArtist]
-        .filter(([key]) => artists.has(key))
-        .map(([, tracks]) => tracks);
-      if (tagged.length > 0) {
-        const track = pickRandom(pickRandom(tagged, random), random);
-        return { track, reason: { kind: "tag", tag: tag.name } };
-      }
+  for (const tag of signals.tags) {
+    const artists = new Set(tag.artists.map(normalize));
+    const tagged = [...byArtist]
+      .filter(([key]) => artists.has(key))
+      .map(([, tracks]) => tracks);
+    if (tagged.length > 0) {
+      const track = pickRandom(pickRandom(tagged, random), random);
+      return { track, reason: { kind: "tag", tag: tag.name } };
     }
   }
 
   return { track: pickRandom(pool, random), reason: { kind: "random" } };
 }
 
+export type Heard =
+  | "loveTrack"
+  | "loveArtist"
+  | "heardTrack"
+  | "heardArtist"
+  | "new";
+
+export interface Plays {
+  track: number;
+  artist: number;
+}
+
+export function howHeard(plays: Plays): Heard {
+  if (plays.track >= 10) return "loveTrack";
+  if (plays.artist >= 50) return "loveArtist";
+  if (plays.track >= 1) return "heardTrack";
+  if (plays.artist >= 1) return "heardArtist";
+  return "new";
+}
+
 export interface TradeResponse {
   received: Song | null;
+  heard: Heard;
   track: Song & { url: string; artwork: string | null };
-  reason: Reason;
 }
 
 export function describeTrade(
-  trade: Pick<TradeResponse, "received" | "reason">,
+  trade: Pick<TradeResponse, "received" | "heard">,
 ) {
-  const { received, reason } = trade;
-  if (!received) {
-    return "Thanks, I'll give it a listen. Here's one I've had on repeat.";
+  const { received, heard } = trade;
+  const next = "You should listen to:";
+  if (!received) return `Thanks, I'll check it out. ${next}`;
+  if (heard === "loveTrack") return `I love ${received.title}. ${next}`;
+  if (heard === "loveArtist") {
+    return `I love ${leadArtist(received.artist)}. ${next}`;
   }
-  const thanks = `Thanks for ${received.title} by ${received.artist}.`;
-  if (reason.kind === "artist") {
-    return `${thanks} I play ${reason.artist} a lot too, so here's another of theirs.`;
+  if (heard === "heardTrack") return `I've heard that, good one. ${next}`;
+  if (heard === "heardArtist") {
+    return `I know ${leadArtist(received.artist)}, but not this one. I'll check it out. ${next}`;
   }
-  if (reason.kind === "similar") {
-    return `${thanks} ${received.artist} sits close to ${reason.artist}, who I play a lot.`;
+  return `Nice, I'll check it out. ${next}`;
+}
+
+export function serviceLink(host: Host, song: Song) {
+  const term = encodeURIComponent(`${song.artist} ${song.title}`);
+  if (host === "spotify") return `https://open.spotify.com/search/${term}`;
+  if (host === "apple") return `https://music.apple.com/us/search?term=${term}`;
+  if (host === "youtube") {
+    return `https://www.youtube.com/results?search_query=${term}`;
   }
-  if (reason.kind === "tag") {
-    return `${thanks} That's ${reason.tag}, so here's some ${reason.tag} I love.`;
+  if (host === "soundcloud") {
+    return `https://soundcloud.com/search/sounds?q=${term}`;
   }
-  return `${thanks} Here's one I've had on repeat.`;
+  return null;
 }
 
 export async function readLimited(

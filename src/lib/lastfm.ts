@@ -150,6 +150,36 @@ export async function getTagArtists(tag: string, apiKey: string) {
   return names(data.topartists?.artist);
 }
 
+interface PlaysResponse {
+  track?: { userplaycount?: string };
+  artist?: { stats?: { userplaycount?: string } };
+  error?: number;
+  message?: string;
+}
+
+async function plays(params: Record<string, string>, apiKey: string) {
+  try {
+    const data = await request<PlaysResponse>(
+      { ...params, username: "flamboh", autocorrect: "1" },
+      apiKey,
+    );
+    const count = Number(
+      data.track?.userplaycount ?? data.artist?.stats?.userplaycount,
+    );
+    return Number.isFinite(count) ? count : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getTrackPlays(artist: string, track: string, apiKey: string) {
+  return plays({ method: "track.getInfo", artist, track }, apiKey);
+}
+
+export function getArtistPlays(artist: string, apiKey: string) {
+  return plays({ method: "artist.getInfo", artist }, apiKey);
+}
+
 export function isPeriod(value: string): value is Period {
   return value in periods;
 }

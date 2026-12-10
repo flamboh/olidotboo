@@ -3,12 +3,14 @@ import { describe, expect, test } from "bun:test";
 import {
   decodeEntities,
   describeTrade,
+  howHeard,
   leadArtist,
   metaContent,
   parseTrackLink,
   pickTrade,
   readLimited,
   sameSong,
+  serviceLink,
   songFromApple,
   songFromBandcamp,
   songFromSoundcloud,
@@ -135,19 +137,16 @@ describe("pickTrade", () => {
   ];
   const none = { similar: [], tags: [] };
 
-  test("never hands back the song it was given", () => {
+  test("never hands back the artist it was given", () => {
     for (const roll of [0, 0.4, 0.99]) {
       expect(
         pickTrade(
           library,
           { artist: "slowdive", title: "ALISON" },
-          none,
+          { similar: ["Slowdive"], tags: [] },
           () => roll,
-        ),
-      ).toEqual({
-        track: library[1],
-        reason: { kind: "artist", artist: "Slowdive" },
-      });
+        )?.track.artist,
+      ).not.toBe("Slowdive");
     }
   });
 
@@ -198,15 +197,15 @@ describe("pickTrade", () => {
     expect(leadArtist("Slowdive")).toBe("Slowdive");
   });
 
-  test("matches the lead artist of a shared credit before anything else", () => {
+  test("leaves out the lead artist of a shared credit", () => {
     expect(
       pickTrade(
         library,
         { artist: "Jane Remover, Dazegxd", title: "Magic I Want U" },
-        { similar: ["Slowdive"], tags: [] },
+        { similar: ["Jane Remover", "Slowdive"], tags: [] },
         () => 0,
       )?.reason,
-    ).toEqual({ kind: "artist", artist: "Jane Remover" });
+    ).toEqual({ kind: "similar", artist: "Slowdive" });
     expect(
       pickTrade(
         [library[0]],
@@ -265,31 +264,46 @@ describe("pickTrade", () => {
     ).toEqual(["shoegaze", "dream pop", "ethereal"]);
   });
 
+  test("grades how well a song is known", () => {
+    expect(howHeard({ track: 40, artist: 900 })).toBe("loveTrack");
+    expect(howHeard({ track: 3, artist: 120 })).toBe("loveArtist");
+    expect(howHeard({ track: 0, artist: 50 })).toBe("loveArtist");
+    expect(howHeard({ track: 2, artist: 6 })).toBe("heardTrack");
+    expect(howHeard({ track: 0, artist: 6 })).toBe("heardArtist");
+    expect(howHeard({ track: 0, artist: 0 })).toBe("new");
+  });
+
   test("describes the trade", () => {
-    const received = { artist: "Lush", title: "Ladykillers" };
-    expect(
-      describeTrade({ received, reason: { kind: "artist", artist: "Lush" } }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. I play Lush a lot too, so here's another of theirs.",
+    const received = { artist: "Lush, Someone", title: "Ladykillers" };
+    const next = "You should listen to:";
+    expect(describeTrade({ received, heard: "loveTrack" })).toBe(
+      `I love Ladykillers. ${next}`,
     );
-    expect(
-      describeTrade({
-        received,
-        reason: { kind: "similar", artist: "Slowdive" },
-      }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. Lush sits close to Slowdive, who I play a lot.",
+    expect(describeTrade({ received, heard: "loveArtist" })).toBe(
+      `I love Lush. ${next}`,
     );
-    expect(
-      describeTrade({ received, reason: { kind: "tag", tag: "shoegaze" } }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. That's shoegaze, so here's some shoegaze I love.",
+    expect(describeTrade({ received, heard: "heardTrack" })).toBe(
+      `I've heard that, good one. ${next}`,
     );
-    expect(describeTrade({ received, reason: { kind: "random" } })).toBe(
-      "Thanks for Ladykillers by Lush. Here's one I've had on repeat.",
+    expect(describeTrade({ received, heard: "heardArtist" })).toBe(
+      `I know Lush, but not this one. I'll check it out. ${next}`,
     );
-    expect(describeTrade({ received: null, reason: { kind: "random" } })).toBe(
-      "Thanks, I'll give it a listen. Here's one I've had on repeat.",
+    expect(describeTrade({ received, heard: "new" })).toBe(
+      `Nice, I'll check it out. ${next}`,
     );
+    expect(describeTrade({ received: null, heard: "new" })).toBe(
+      `Thanks, I'll check it out. ${next}`,
+    );
+  });
+
+  test("links back on the service the visitor used", () => {
+    const song = { artist: "Björk", title: "Army of Me" };
+    expect(serviceLink("spotify", song)).toBe(
+      "https://open.spotify.com/search/Bj%C3%B6rk%20Army%20of%20Me",
+    );
+    expect(serviceLink("apple", song)).toContain("music.apple.com/us/search");
+    expect(serviceLink("youtube", song)).toContain("youtube.com/results");
+    expect(serviceLink("soundcloud", song)).toContain("soundcloud.com/search");
+    expect(serviceLink("bandcamp", song)).toBeNull();
   });
 });
