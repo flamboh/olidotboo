@@ -364,6 +364,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const pendingSeek = useRef<number | null>(null);
   const emptyPress = useRef<{ x: number; y: number } | null>(null);
   const openPhase = useRef<OpenPhase>("idle");
+  const openGeneration = useRef(0);
+  const cancelledOpenFrame = useRef(0);
   const instantClosing = useRef(false);
   const abortPreparing = useRef<(() => void) | null>(null);
   const openClickMeta = useRef({ x: 0, y: 0, time: 0, keyboard: false });
@@ -626,11 +628,35 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     }
   };
 
+  const watchCancelledOpen = () => {
+    cancelAnimationFrame(cancelledOpenFrame.current);
+    const generation = openGeneration.current;
+    const until = performance.now() + 1500;
+    const root = document.documentElement;
+    const tick = () => {
+      if (generation !== openGeneration.current) return;
+      if (performance.now() > until) {
+        if (!instantClosing.current) delete root.dataset.lightboxInstantClose;
+        return;
+      }
+      root.dataset.lightboxInstantClose = "";
+      if (lightbox.isOpen && !instantClosing.current) {
+        instantCloseWithoutFlash();
+      }
+      cancelledOpenFrame.current = requestAnimationFrame(tick);
+    };
+    tick();
+  };
+
   const dismissDuringOpen = () => {
     if (openPhase.current === "reversing" || openPhase.current === "idle") {
       return;
     }
+    cancelOpen();
+    watchCancelledOpen();
+  };
 
+  const cancelOpen = () => {
     if (openPhase.current === "preparing") {
       if (abortPreparing.current) {
         clearTimeout(openingSafetyTimer.current);
@@ -682,6 +708,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const onClick = (event: Event) => {
       if (performance.now() > swallowClickUntil) return;
       swallowClickUntil = 0;
+      if ((event as MouseEvent).detail === 0) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
@@ -729,6 +756,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("click", onClick, true);
       clearTimeout(openingSafetyTimer.current);
+      cancelAnimationFrame(cancelledOpenFrame.current);
       calmCleanup.current?.();
       calmCleanup.current = null;
       pendingHandoff.current?.cancel();
@@ -744,6 +772,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     delete document.documentElement.dataset.lightboxInstantClose;
     if (suppressVt) setSuppressVt(false);
     clearTimeout(openingSafetyTimer.current);
+    openGeneration.current += 1;
+    cancelAnimationFrame(cancelledOpenFrame.current);
     openPhase.current = "preparing";
     openClickMeta.current = {
       x: event.clientX,
