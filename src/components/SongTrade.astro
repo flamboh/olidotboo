@@ -15,8 +15,8 @@ import { devOnly } from "@/lib/dev-only";
       autocomplete="off"
       spellcheck="false"
       maxlength="300"
-      placeholder="Paste a song link"
-      aria-label="Track link"
+      placeholder="Link an album or track"
+      aria-label="Album or track link"
       data-trade-input
     />
     <button type="submit" aria-label="Trade" data-trade-submit>
@@ -46,7 +46,33 @@ import { devOnly } from "@/lib/dev-only";
 </section>
 
 <script>
-  import { describeTrade, type TradeResponse } from "@/lib/trade";
+  import { describeTrade, songKey, type TradeResponse } from "@/lib/trade";
+
+  const seenKey = "trade-seen";
+
+  function readSeen() {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(seenKey) ?? "[]");
+      return Array.isArray(stored)
+        ? stored.filter((item): item is string => typeof item === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function remember(key: string) {
+    try {
+      localStorage.setItem(
+        seenKey,
+        JSON.stringify(
+          [key, ...readSeen().filter((item) => item !== key)].slice(0, 12),
+        ),
+      );
+    } catch {
+      return;
+    }
+  }
 
   document.querySelectorAll<HTMLElement>("[data-trade]").forEach((root) => {
     const form = root.querySelector<HTMLFormElement>("[data-trade-form]");
@@ -101,7 +127,7 @@ import { devOnly } from "@/lib/dev-only";
         const response = await fetch("/api/trade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url }),
+          body: JSON.stringify({ url, seen: readSeen() }),
         });
         const data = (await response.json()) as TradeResponse & {
           error?: string;
@@ -114,6 +140,7 @@ import { devOnly } from "@/lib/dev-only";
           return;
         }
         input.value = "";
+        remember(songKey(data.track));
         show(data);
       } catch {
         say("The trade fell through. Try again in a bit.", true);

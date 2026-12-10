@@ -2,6 +2,7 @@ export type Host = "spotify" | "apple" | "youtube" | "soundcloud" | "bandcamp";
 
 export interface TrackLink {
   host: Host;
+  kind: "track" | "album";
   url: string;
   id?: string;
 }
@@ -9,6 +10,10 @@ export interface TrackLink {
 export interface Song {
   artist: string;
   title: string;
+}
+
+export interface Received extends Song {
+  kind: "track" | "album";
 }
 
 export interface LibraryTrack extends Song {
@@ -40,8 +45,24 @@ export function parseTrackLink(input: string): TrackLink | null {
     const id = /^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{10,30})\/?$/.exec(
       path,
     )?.[1];
-    return id
-      ? { host: "spotify", url: `https://open.spotify.com/track/${id}`, id }
+    if (id) {
+      return {
+        host: "spotify",
+        kind: "track",
+        url: `https://open.spotify.com/track/${id}`,
+        id,
+      };
+    }
+    const album = /^\/(?:intl-[a-z-]+\/)?album\/([A-Za-z0-9]{10,30})\/?$/.exec(
+      path,
+    )?.[1];
+    return album
+      ? {
+          host: "spotify",
+          kind: "album",
+          url: `https://open.spotify.com/album/${album}`,
+          id: album,
+        }
       : null;
   }
 
@@ -49,8 +70,26 @@ export function parseTrackLink(input: string): TrackLink | null {
     const id =
       url.searchParams.get("i") ??
       /^\/[a-z]{2}\/song\/.*?(\d+)$/.exec(path)?.[1];
-    if (!id || !/^\d{1,20}$/.test(id)) return null;
-    return { host: "apple", url: `https://music.apple.com${path}?i=${id}`, id };
+    if (id) {
+      if (!/^\d{1,20}$/.test(id)) return null;
+      return {
+        host: "apple",
+        kind: "track",
+        url: `https://music.apple.com${path}?i=${id}`,
+        id,
+      };
+    }
+    const album = /^\/[a-z]{2}\/album\/(?:[^/]+\/)?(\d{1,20})\/?$/.exec(
+      path,
+    )?.[1];
+    return album
+      ? {
+          host: "apple",
+          kind: "album",
+          url: `https://music.apple.com/us/album/_/${album}`,
+          id: album,
+        }
+      : null;
   }
 
   if (youtubeHosts.has(host) || host === "youtu.be") {
@@ -63,6 +102,7 @@ export function parseTrackLink(input: string): TrackLink | null {
     if (!id || !/^[\w-]{11}$/.test(id)) return null;
     return {
       host: "youtube",
+      kind: "track",
       url: `https://www.youtube.com/watch?v=${id}`,
       id,
     };
@@ -73,14 +113,19 @@ export function parseTrackLink(input: string): TrackLink | null {
     if (!match || match[2] === "sets") return null;
     return {
       host: "soundcloud",
+      kind: "track",
       url: `https://soundcloud.com/${match[1]}/${match[2]}`,
     };
   }
 
   if (/^[a-z0-9-]+\.bandcamp\.com$/.test(host)) {
-    const slug = /^\/track\/([\w-]+)\/?$/.exec(path)?.[1];
-    return slug
-      ? { host: "bandcamp", url: `https://${host}/track/${slug}` }
+    const match = /^\/(track|album)\/([\w-]+)\/?$/.exec(path);
+    return match
+      ? {
+          host: "bandcamp",
+          kind: match[1] === "album" ? "album" : "track",
+          url: `https://${host}/${match[1]}/${match[2]}`,
+        }
       : null;
   }
 
@@ -131,6 +176,14 @@ function song(artist: string | undefined, title: string | undefined) {
 
 export function songFromSpotify(title: string, description: string) {
   return song(description.split(" · ")[0], title);
+}
+
+export function albumFromSpotify(title: string) {
+  const match =
+    /^(?:Listen to\s+)?(.*?)\s+-\s+(?:Album|EP|Single) by\s+(.*?)\s*\|\s*Spotify$/i.exec(
+      title,
+    );
+  return match ? song(match[2], match[1]) : null;
 }
 
 export function songFromApple(title: string) {
@@ -216,16 +269,24 @@ function artistKeys(artist: string) {
   return [normalize(artist), normalize(leadArtist(artist))].filter(Boolean);
 }
 
+export function songKey(song: Song) {
+  return `${normalize(song.artist)}/${normalize(song.title)}`;
+}
+
 export function pickTrade(
   library: LibraryTrack[],
   received: Song | null,
   signals: Signals = { similar: [], tags: [] },
   random: () => number = Math.random,
+  seen: string[] = [],
 ): Trade | null {
   const theirs = new Set(received ? artistKeys(received.artist) : []);
-  const pool = library.filter(
+  const allowed = library.filter(
     (track) => !artistKeys(track.artist).some((key) => theirs.has(key)),
   );
+  const skip = new Set(seen);
+  const fresh = allowed.filter((track) => !skip.has(songKey(track)));
+  const pool = fresh.length > 0 ? fresh : allowed;
   if (pool.length === 0) return null;
 
   const byArtist = new Map<string, LibraryTrack[]>();
@@ -260,8 +321,10 @@ export function pickTrade(
 }
 
 export type Heard =
+  | "favourite"
   | "loveTrack"
   | "loveArtist"
+  | "coolArtist"
   | "heardTrack"
   | "heardArtist"
   | "new";
@@ -269,35 +332,50 @@ export type Heard =
 export interface Plays {
   track: number;
   artist: number;
+  favourite?: string | null;
 }
 
-export function howHeard(plays: Plays): Heard {
-  if (plays.track >= 10) return "loveTrack";
-  if (plays.artist >= 50) return "loveArtist";
+export interface Bars {
+  loveTrack: number;
+  loveArtist: number;
+}
+
+export const defaultBars: Bars = { loveTrack: 60, loveArtist: 600 };
+const coolArtist = 50;
+
+export function howHeard(plays: Plays, bars: Bars = defaultBars): Heard {
+  if (plays.favourite) return "favourite";
+  if (plays.track >= bars.loveTrack) return "loveTrack";
+  if (plays.artist >= bars.loveArtist) return "loveArtist";
+  if (plays.artist >= coolArtist) return "coolArtist";
   if (plays.track >= 1) return "heardTrack";
   if (plays.artist >= 1) return "heardArtist";
   return "new";
 }
 
 export interface TradeResponse {
-  received: Song | null;
+  received: Received | null;
   heard: Heard;
+  favourite: string | null;
   track: Song & { url: string; artwork: string | null };
 }
 
 export function describeTrade(
-  trade: Pick<TradeResponse, "received" | "heard">,
+  trade: Pick<TradeResponse, "received" | "heard" | "favourite">,
 ) {
-  const { received, heard } = trade;
+  const { received, heard, favourite } = trade;
   const next = "You should listen to:";
-  if (!received) return `Thanks, I'll check it out. ${next}`;
-  if (heard === "loveTrack") return `I love ${received.title}. ${next}`;
-  if (heard === "loveArtist") {
-    return `I love ${leadArtist(received.artist)}. ${next}`;
+  if (!received) return `Cool, I'll check it out. ${next}`;
+  const artist = leadArtist(received.artist);
+  if (heard === "favourite" && favourite) {
+    return `My favorite off this album is ${favourite}. ${next}`;
   }
+  if (heard === "loveTrack") return `I love ${received.title}. ${next}`;
+  if (heard === "loveArtist") return `I love ${artist}. ${next}`;
+  if (heard === "coolArtist") return `${artist} is cool. ${next}`;
   if (heard === "heardTrack") return `I've heard that, good one. ${next}`;
   if (heard === "heardArtist") {
-    return `I know ${leadArtist(received.artist)}, but not this one. I'll check it out. ${next}`;
+    return `I know ${artist}, but not this ${received.kind === "album" ? "album" : "one"}. I'll check it out. ${next}`;
   }
   return `Nice, I'll check it out. ${next}`;
 }
@@ -313,6 +391,17 @@ export function serviceLink(host: Host, song: Song) {
     return `https://soundcloud.com/search/sounds?q=${term}`;
   }
   return null;
+}
+
+export function readSeen(input: unknown) {
+  return Array.isArray(input)
+    ? input
+        .filter(
+          (item): item is string =>
+            typeof item === "string" && item.length <= 120,
+        )
+        .slice(0, 12)
+    : [];
 }
 
 export async function readLimited(

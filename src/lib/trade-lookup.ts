@@ -1,4 +1,5 @@
 import {
+  albumFromSpotify,
   metaContent,
   readLimited,
   sameSong,
@@ -8,6 +9,7 @@ import {
   songFromSpotify,
   songFromYoutube,
   type LibraryTrack,
+  type Received,
   type Song,
   type TrackLink,
 } from "@/lib/trade";
@@ -51,13 +53,16 @@ interface DeezerResponse {
 async function lookup(link: TrackLink): Promise<Song | null> {
   if (link.host === "spotify") {
     const html = await getText(link.url);
-    return songFromSpotify(
-      metaContent(html, "og:title") ?? "",
-      metaContent(html, "og:description") ?? "",
+    const title = metaContent(html, "og:title") ?? "";
+    return (
+      (link.kind === "album" ? albumFromSpotify(title) : null) ??
+      songFromSpotify(title, metaContent(html, "og:description") ?? "")
     );
   }
   if (link.host === "apple") {
-    const html = await getText(`https://music.apple.com/us/song/_/${link.id}`);
+    const html = await getText(
+      `https://music.apple.com/us/${link.kind === "album" ? "album" : "song"}/_/${link.id}`,
+    );
     return songFromApple(metaContent(html, "og:title") ?? "");
   }
   if (link.host === "youtube") {
@@ -77,9 +82,10 @@ async function lookup(link: TrackLink): Promise<Song | null> {
   );
 }
 
-export async function lookupSong(link: TrackLink) {
+export async function lookupSong(link: TrackLink): Promise<Received | null> {
   try {
-    return await lookup(link);
+    const found = await lookup(link);
+    return found ? { ...found, kind: link.kind } : null;
   } catch (error) {
     console.error("Track lookup failed", link.host, error);
     return null;
@@ -115,4 +121,99 @@ export async function findListing(track: LibraryTrack): Promise<Listing> {
     console.error("Listing lookup failed", error);
   }
   return { url: track.url, artwork: null };
+}
+
+interface YoutubeSearch {
+  contents?: {
+    tabbedSearchResultsRenderer?: {
+      tabs?: Array<{
+        tabRenderer?: {
+          content?: {
+            sectionListRenderer?: {
+              contents?: Array<{
+                musicShelfRenderer?: {
+                  contents?: Array<{
+                    musicResponsiveListItemRenderer?: {
+                      flexColumns?: Array<{
+                        musicResponsiveListItemFlexColumnRenderer?: {
+                          text?: { runs?: Array<{ text?: string }> };
+                        };
+                      }>;
+                      playlistItemData?: { videoId?: string };
+                    };
+                  }>;
+                };
+              }>;
+            };
+          };
+        };
+      }>;
+    };
+  };
+}
+
+export function youtubeMatch(data: YoutubeSearch, track: Song) {
+  const sections =
+    data.contents?.tabbedSearchResultsRenderer?.tabs?.[0]?.tabRenderer?.content
+      ?.sectionListRenderer?.contents ?? [];
+  for (const section of sections) {
+    for (const row of section.musicShelfRenderer?.contents ?? []) {
+      const item = row.musicResponsiveListItemRenderer;
+      const [title, detail] = (item?.flexColumns ?? []).map((column) =>
+        (column.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? [])
+          .map((run) => run.text ?? "")
+          .join(""),
+      );
+      const id = item?.playlistItemData?.videoId;
+      if (
+        id &&
+        /^[\w-]{11}$/.test(id) &&
+        sameSong(track, {
+          artist: detail?.split(" • ")[0] ?? "",
+          title: title ?? "",
+        })
+      ) {
+        return `https://www.youtube.com/watch?v=${id}`;
+      }
+    }
+  }
+  return null;
+}
+
+export async function findYoutube(track: Song) {
+  try {
+    const response = await fetch(
+      "https://music.youtube.com/youtubei/v1/search?prettyPrint=false",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "Mozilla/5.0",
+          Origin: "https://music.youtube.com",
+        },
+        body: JSON.stringify({
+          context: {
+            client: {
+              clientName: "WEB_REMIX",
+              clientVersion: "1.20250101.01.00",
+              hl: "en",
+              gl: "US",
+            },
+          },
+          query: `${track.artist} ${track.title}`,
+          params: "EgWKAQIIAWoKEAkQAxAEEAoQBQ%3D%3D",
+        }),
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
+    const text = await readLimited(response.body, 1_000_000, "reject");
+    return text ? youtubeMatch(JSON.parse(text) as YoutubeSearch, track) : null;
+  } catch (error) {
+    console.error("YouTube lookup failed", error);
+    return null;
+  }
 }
