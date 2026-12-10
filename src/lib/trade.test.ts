@@ -302,10 +302,10 @@ describe("pickTrade", () => {
     expect(say("coolArtist")).toBe(`Lush is cool. ${next}`);
     expect(say("heardTrack")).toBe(`I've heard that, good one. ${next}`);
     expect(say("heardArtist")).toBe(
-      `I know Lush, but not this one. I'll check it out. ${next}`,
+      `I like Lush, but haven't heard this. I'll check it out. ${next}`,
     );
     expect(say("heardArtist", album)).toBe(
-      `I know Lush, but not this album. I'll check it out. ${next}`,
+      `I like Lush, but haven't heard this. I'll check it out. ${next}`,
     );
     expect(say("favourite", album, "Hypocrite")).toBe(
       `My favorite off this album is Hypocrite. ${next}`,

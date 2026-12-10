@@ -375,7 +375,7 @@ export function describeTrade(
   if (heard === "coolArtist") return `${artist} is cool. ${next}`;
   if (heard === "heardTrack") return `I've heard that, good one. ${next}`;
   if (heard === "heardArtist") {
-    return `I know ${artist}, but not this ${received.kind === "album" ? "album" : "one"}. I'll check it out. ${next}`;
+    return `I like ${artist}, but haven't heard this. I'll check it out. ${next}`;
   }
   return `Nice, I'll check it out. ${next}`;
 }
