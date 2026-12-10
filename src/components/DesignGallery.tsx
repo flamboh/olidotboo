@@ -795,28 +795,31 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const target = mediaEl?.querySelector<HTMLVideoElement>("video") ?? null;
     const source = gridVideo(activeId.current);
     if (!target || !source || !tileMedia) {
-      lightboxVideos().forEach((video) => video.pause());
+      lightboxVideos().forEach((video) => {
+        if (!video.paused) video.pause();
+      });
       return;
     }
-    const existingFreeze =
-      mediaEl?.querySelector<HTMLCanvasElement>(".design-video-freeze") ?? null;
-    const hasLiveTarget =
-      !existingFreeze &&
-      hasMetadata(target) &&
-      target.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
-    const time = hasLiveTarget
-      ? target.currentTime
-      : (pendingSeek.current ?? source.currentTime);
-    lightboxVideos().forEach((video) => video.pause());
-    if (existingFreeze) {
-      openFreezeCleanup.current = null;
-    } else {
-      clearOpenFreeze();
-    }
-    source.pause();
-    source.dataset.held = "";
 
     const completeCapture = () => {
+      const existingFreeze =
+        mediaEl?.querySelector<HTMLCanvasElement>(".design-video-freeze") ??
+        null;
+      const hasLiveTarget =
+        !existingFreeze &&
+        hasMetadata(target) &&
+        target.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+      const time = hasLiveTarget
+        ? target.currentTime
+        : (pendingSeek.current ?? source.currentTime);
+      lightboxVideos().forEach((video) => {
+        if (!video.paused) video.pause();
+      });
+      if (!existingFreeze) {
+        clearOpenFreeze();
+      }
+      if (!source.paused) source.pause();
+      source.dataset.held = "";
       let tileFreeze: HTMLCanvasElement | null = null;
       if (!prefersReducedMotion()) {
         tileMedia
@@ -842,14 +845,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       setupTileHandoff(source, tileFreeze);
     };
 
-    if (deferCapture && !existingFreeze && !prefersReducedMotion()) {
+    if (deferCapture && !prefersReducedMotion()) {
       deferredVideoCapture.current = completeCapture;
       deferredVideoCaptureTimer.current = setTimeout(() => {
         deferredVideoCaptureTimer.current = undefined;
         const task = deferredVideoCapture.current;
         deferredVideoCapture.current = null;
         task?.();
-      }, 75);
+      }, 90);
     } else {
       completeCapture();
     }
@@ -938,8 +941,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const layoutRadius = readBorderRadiusPx(mediaEl);
     const toRadius = readBorderRadiusPx(tileMedia);
 
-    prepareVideoCloseHandoff(mediaEl, tileMedia, true);
-
     const widthSpan = Math.max(1, layoutRect.width - toRect.width);
     const progress = Math.max(
       0,
@@ -951,12 +952,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       toRect.width <= 0 ||
       (wasOpening && progress < 0.03)
     ) {
+      prepareVideoCloseHandoff(mediaEl, tileMedia, false);
       finishInstantClose();
       return;
     }
 
     morphPhase.current = "closing";
     document.documentElement.dataset.designMorph = "closing";
+    prepareVideoCloseHandoff(mediaEl, tileMedia, true);
 
     const duration = wasOpening
       ? Math.round(180 + progress * 100)
@@ -1039,12 +1042,10 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       );
     }
 
-    if (!wasOpening) {
-      const tlNow = document.timeline?.currentTime;
-      if (typeof tlNow === "number") {
-        for (const anim of anims) {
-          anim.startTime = tlNow;
-        }
+    const tlNow = document.timeline?.currentTime;
+    if (typeof tlNow === "number") {
+      for (const anim of anims) {
+        anim.startTime = tlNow;
       }
     }
 
@@ -1109,7 +1110,11 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             openFreezeCleanup.current = null;
           }
         };
-        const safety = setTimeout(removeOpenFreeze, 400);
+        const autoRemoveOpenFreeze = () => {
+          if (morphPhase.current === "closing") return;
+          removeOpenFreeze();
+        };
+        const safety = setTimeout(autoRemoveOpenFreeze, 400);
         openFreezeCleanup.current = removeOpenFreeze;
         if (seekTime !== null) {
           seekWhenReady(targetVideo, seekTime);
@@ -1118,10 +1123,10 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           .play()
           .then(() => {
             if (!removed) {
-              stopWait = afterVideoFrame(targetVideo, removeOpenFreeze);
+              stopWait = afterVideoFrame(targetVideo, autoRemoveOpenFreeze);
             }
           })
-          .catch(() => removeOpenFreeze());
+          .catch(() => autoRemoveOpenFreeze());
       } else {
         if (seekTime !== null) seekWhenReady(targetVideo, seekTime);
         targetVideo.play().catch(() => {});
