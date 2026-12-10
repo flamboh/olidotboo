@@ -4,6 +4,7 @@ import Design from "@/components/Design.astro";
 import EntryIcon from "@/components/EntryIcon.astro";
 import GithubGraph from "@/components/GithubGraph.astro";
 import HoverCards from "@/components/HoverCards.astro";
+import SongTrade from "@/components/SongTrade.astro";
 import IntroToken from "@/components/IntroToken.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
 import TopArtists from "@/components/TopArtists.astro";
@@ -196,6 +197,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         <LastfmHeatmap />
         <TopArtists />
       </section>
+      <SongTrade />
       <HoverCards />
     </main>
 
@@ -299,7 +301,8 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       main > .intro,
       main > .entries,
       main > .made,
-      main > section[aria-labelledby="activity-label"] {
+      main > section[aria-labelledby="activity-label"],
+      main > .trade {
         animation: page-enter 0.9s cubic-bezier(0.25, 0.6, 0.3, 1) both;
       }
 
@@ -321,6 +324,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       main > section[aria-labelledby="activity-label"] {
         animation-delay: 0.46s;
+      }
+
+      main > .trade {
+        animation-delay: 0.58s;
       }
 
       @keyframes page-enter {
@@ -543,7 +550,8 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         main > .intro,
         main > .entries,
         main > .made,
-        main > section[aria-labelledby="activity-label"] {
+        main > section[aria-labelledby="activity-label"],
+        main > .trade {
           animation: none;
         }
       }

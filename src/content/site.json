@@ -12,7 +12,8 @@
   "labels": {
     "experience": "What I do",
     "made": "Things I made",
-    "activity": "Streaks"
+    "activity": "Streaks",
+    "trade": "Trade songs"
   },
   "mentions": {
     "crescent": "Crescent",
@@ -88,6 +89,7 @@
       "description": "A link preview card I designed and contributed to T3 Code."
     }
   },
+  "tradeLead": "Send me a track you love and I'll give you one of mine. Spotify, Apple Music, YouTube, SoundCloud and Bandcamp links work.",
   "internetLabel": "internet",
   "blurbs": {
     "crescent": "Banking built to amplify nonprofits and businesses.",
