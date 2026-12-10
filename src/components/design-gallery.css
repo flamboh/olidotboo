@@ -199,13 +199,30 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-ramka-vt][data-ramka-vt-preset]::view-transition-old(root),
-  :root[data-ramka-vt][data-ramka-vt-preset]::view-transition-new(root) {
-    animation-timing-function: var(
-      --lightbox-vt-easing,
-      cubic-bezier(0.38, 0.66, 0, 1)
-    );
+:root[data-design-morph] .design-lightbox-backdrop,
+:root[data-design-morph] .design-lightbox-content,
+:root[data-design-morph] .design-lightbox-chrome {
+  transition: none !important;
+}
+
+:root[data-design-morph] .design-lightbox-content {
+  opacity: 1;
+}
+
+:root[data-design-morph="closing"] .design-lightbox-slides {
+  position: relative;
+  z-index: 2;
+}
+
+:root[data-design-morph="closing"] .design-lightbox-content {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-lightbox-backdrop,
+  .design-lightbox-content,
+  .design-lightbox-chrome {
+    transition: none !important;
   }
 }
 
