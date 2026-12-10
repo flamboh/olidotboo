@@ -219,12 +219,9 @@ export function pickTrade(
   signals: Signals = { similar: [], tags: [] },
   random: () => number = Math.random,
 ): Trade | null {
-  const theirs = received
-    ? normalize(received.artist) + normalize(received.title)
-    : null;
-  const pool = library.filter(
-    (track) => normalize(track.artist) + normalize(track.title) !== theirs,
-  );
+  const pool = received
+    ? library.filter((track) => !sameSong(track, received))
+    : library;
   if (pool.length === 0) return null;
 
   const byArtist = new Map<string, LibraryTrack[]>();
@@ -234,7 +231,9 @@ export function pickTrade(
   }
 
   if (received) {
-    const same = byArtist.get(normalize(received.artist));
+    const same =
+      byArtist.get(normalize(received.artist)) ??
+      byArtist.get(normalize(leadArtist(received.artist)));
     if (same) {
       const track = pickRandom(same, random);
       return { track, reason: { kind: "artist", artist: track.artist } };
@@ -290,4 +289,45 @@ export function describeTrade(
     return `${thanks} That's ${reason.tag}, so here's some ${reason.tag} I love.`;
   }
   return `${thanks} Here's one I've had on repeat.`;
+}
+
+export async function readLimited(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+  onOverflow: "truncate" | "reject",
+) {
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      if (onOverflow === "reject") return null;
+      text += decoder.decode(
+        value.subarray(0, value.byteLength - (size - maxBytes)),
+      );
+      return text;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+export function sameSong(a: Song, b: Song) {
+  const [artistA, artistB] = [normalize(a.artist), normalize(b.artist)];
+  const [leadA, leadB] = [
+    normalize(leadArtist(a.artist)),
+    normalize(leadArtist(b.artist)),
+  ];
+  const [titleA, titleB] = [normalize(a.title), normalize(b.title)];
+  if (!titleA || !titleB || !leadA || !leadB) return false;
+  const artists = artistA === artistB || leadA === leadB;
+  const titles =
+    titleA === titleB || titleA.startsWith(titleB) || titleB.startsWith(titleA);
+  return artists && titles;
 }

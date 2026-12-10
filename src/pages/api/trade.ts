@@ -9,8 +9,10 @@ import {
 } from "@/lib/lastfm";
 import {
   leadArtist,
+  normalize,
   parseTrackLink,
   pickTrade,
+  readLimited,
   usefulTags,
   type LibraryTrack,
   type Song,
@@ -34,12 +36,14 @@ async function cached<T>(
   const hit = await cache.match(cacheKey);
   if (hit) return (await hit.json()) as T;
   const value = await load();
-  await cache.put(
-    cacheKey,
-    Response.json(value, {
-      headers: { "Cache-Control": `public, s-maxage=${maxAge}` },
-    }),
-  );
+  if (value !== null) {
+    await cache.put(
+      cacheKey,
+      Response.json(value, {
+        headers: { "Cache-Control": `public, s-maxage=${maxAge}` },
+      }),
+    );
+  }
   return value;
 }
 
@@ -58,19 +62,42 @@ async function quiet<T>(work: Promise<T[]>) {
   }
 }
 
-async function matchArtist(
+function getSignals(request: Request, artist: string) {
+  return cached(
+    request,
+    `artist/${encodeURIComponent(normalize(artist))}`,
+    86400,
+    async () => {
+      const [similar, tags] = await Promise.all([
+        quiet(getSimilarArtists(artist, LASTFM_API_KEY)),
+        quiet(getArtistTags(artist, LASTFM_API_KEY)),
+      ]);
+      return similar.length + tags.length > 0
+        ? { similar, tags: usefulTags(tags, artist) }
+        : null;
+    },
+  );
+}
+
+async function match(
   request: Request,
   library: LibraryTrack[],
-  song: Song,
+  received: Song | null,
 ) {
-  const [similar, artistTags] = await Promise.all([
-    quiet(getSimilarArtists(song.artist, LASTFM_API_KEY)),
-    quiet(getArtistTags(song.artist, LASTFM_API_KEY)),
-  ]);
-  const first = pickTrade(library, song, { similar, tags: [] });
-  if (first?.reason.kind !== "random") return first;
+  const direct = pickTrade(library, received);
+  if (!received || direct?.reason.kind !== "random") return direct;
+  const artists = [...new Set([received.artist, leadArtist(received.artist)])];
+  const known = await Promise.all(
+    artists.map((artist) => getSignals(request, artist)),
+  );
+  const similar = known.flatMap((signals) => signals?.similar ?? []);
+  const close = pickTrade(library, received, { similar, tags: [] });
+  if (close?.reason.kind !== "random") return close;
+  const names = [
+    ...new Set(known.flatMap((signals) => signals?.tags ?? [])),
+  ].slice(0, 3);
   const tags = await Promise.all(
-    usefulTags(artistTags, song.artist).map(async (name) => ({
+    names.map(async (name) => ({
       name,
       artists: await quiet(
         cached(request, `tag/${encodeURIComponent(name)}`, 86400, () =>
@@ -79,19 +106,7 @@ async function matchArtist(
       ),
     })),
   );
-  return pickTrade(library, song, { similar, tags });
-}
-
-async function match(
-  request: Request,
-  library: LibraryTrack[],
-  received: Song | null,
-) {
-  if (!received) return pickTrade(library, null);
-  const trade = await matchArtist(request, library, received);
-  const lead = leadArtist(received.artist);
-  if (trade?.reason.kind !== "random" || lead === received.artist) return trade;
-  return matchArtist(request, library, { ...received, artist: lead });
+  return pickTrade(library, received, { similar, tags });
 }
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
@@ -100,7 +115,15 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     return fail(429, "That's a lot of trades. Try again in a minute.");
   }
 
-  const body = (await request.text()).slice(0, 2000);
+  const tooLong = fail(413, "That link is too long.");
+  if (Number(request.headers.get("content-length")) > 2000) return tooLong;
+  let body: string | null;
+  try {
+    body = await readLimited(request.body, 2000, "reject");
+  } catch {
+    return fail(400, "Send a track link.");
+  }
+  if (body === null) return tooLong;
   let input: unknown;
   try {
     input = (JSON.parse(body) as { url?: unknown }).url;
@@ -117,12 +140,19 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   try {
     const [received, library] = await Promise.all([
-      lookupSong(link),
+      cached(request, `song/${encodeURIComponent(link.url)}`, 86400, () =>
+        lookupSong(link),
+      ),
       getLibrary(request),
     ]);
     const trade = await match(request, library, received);
     if (!trade) return fail(502, "I couldn't find a song to trade right now.");
-    const listing = await findListing(trade.track);
+    const listing = await cached(
+      request,
+      `listing/${encodeURIComponent(normalize(trade.track.artist) + "/" + normalize(trade.track.title))}`,
+      86400,
+      () => findListing(trade.track),
+    );
 
     await env.TRADES.prepare(
       "INSERT INTO trades (url, host, artist, title, gave_artist, gave_title, reason) VALUES (?, ?, ?, ?, ?, ?, ?)",

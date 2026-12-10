@@ -7,6 +7,8 @@ import {
   metaContent,
   parseTrackLink,
   pickTrade,
+  readLimited,
+  sameSong,
   songFromApple,
   songFromBandcamp,
   songFromSoundcloud,
@@ -194,6 +196,50 @@ describe("pickTrade", () => {
     expect(leadArtist("Post Malone, Swae Lee")).toBe("Post Malone");
     expect(leadArtist("Charli xcx feat. Lorde")).toBe("Charli xcx");
     expect(leadArtist("Slowdive")).toBe("Slowdive");
+  });
+
+  test("matches the lead artist of a shared credit before anything else", () => {
+    expect(
+      pickTrade(
+        library,
+        { artist: "Jane Remover, Dazegxd", title: "Magic I Want U" },
+        { similar: ["Slowdive"], tags: [] },
+        () => 0,
+      )?.reason,
+    ).toEqual({ kind: "artist", artist: "Jane Remover" });
+    expect(
+      pickTrade(
+        [library[0]],
+        { artist: "Slowdive, Someone", title: "Alison" },
+        none,
+      ),
+    ).toBeNull();
+  });
+
+  test("recognises the same song across catalogues", () => {
+    const song = { artist: "Slowdive", title: "Alison" };
+    expect(
+      sameSong(song, { artist: "slowdive", title: "Alison (Remastered)" }),
+    ).toBe(true);
+    expect(
+      sameSong(song, { artist: "Slowdive", title: "When the Sun Hits" }),
+    ).toBe(false);
+    expect(
+      sameSong(
+        { artist: "Air", title: "Alison" },
+        { artist: "Air Supply", title: "Alison" },
+      ),
+    ).toBe(false);
+  });
+
+  test("stops reading past the byte limit", async () => {
+    const stream = (text: string) => new Response(text).body;
+    expect(await readLimited(stream("hello"), 10, "reject")).toBe("hello");
+    expect(await readLimited(stream("hello world"), 5, "reject")).toBeNull();
+    expect(await readLimited(stream("hello world"), 5, "truncate")).toBe(
+      "hello",
+    );
+    expect(await readLimited(null, 5, "reject")).toBe("");
   });
 
   test("returns nothing from an empty library", () => {
