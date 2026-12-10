@@ -5,10 +5,10 @@ const dropdowns = [
     lead: null,
     label: "How many",
     selected: "4",
-    options: [4, 8].map((count) => ({
-      value: String(count),
-      text: `Top ${count}`,
-    })),
+    options: [
+      { value: "4", text: "Top four" },
+      { value: "8", text: "Top eight" },
+    ],
   },
   {
     name: "kind",
@@ -250,7 +250,7 @@ const dropdowns = [
           by.textContent = artist.artist;
           const dot = document.createElement("span");
           dot.className = "artist-dot";
-          dot.textContent = " · ";
+          dot.textContent = " – ";
           count.appendChild(by);
           count.appendChild(dot);
         }
