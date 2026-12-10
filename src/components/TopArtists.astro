@@ -396,8 +396,135 @@ const dropdowns = [
           .catch(() => {});
       }
 
+      interface NameSource {
+        element: HTMLElement;
+        rect: DOMRect;
+        font: string;
+        fontSize: number;
+        letterSpacing: string;
+        decoration: string;
+        underlineOffset: string;
+        color: string;
+        used: boolean;
+      }
+
+      function artistElement(item: Element) {
+        return (
+          item.querySelector<HTMLElement>(".artist-by") ??
+          item.querySelector<HTMLElement>(".artist-name")
+        );
+      }
+
+      function nameSources(items: Element[]) {
+        const sources = new Map<string, NameSource[]>();
+        items.forEach((item) => {
+          const element = artistElement(item);
+          const name = element?.textContent;
+          if (!element || !name) return;
+          const style = getComputedStyle(element);
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const text = range.getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          sources.set(name, [
+            ...(sources.get(name) ?? []),
+            {
+              element,
+              rect: new DOMRect(
+                text.left,
+                text.top,
+                Math.min(text.width, box.right - text.left),
+                text.height,
+              ),
+              font: style.font,
+              fontSize: parseFloat(style.fontSize),
+              letterSpacing: style.letterSpacing,
+              decoration: style.textDecoration,
+              underlineOffset: style.textUnderlineOffset,
+              color: style.color,
+              used: false,
+            },
+          ]);
+        });
+        return sources;
+      }
+
+      function carryName(
+        item: Element,
+        name: string,
+        sources: Map<string, NameSource[]>,
+        listRect: DOMRect,
+        delay: number,
+      ) {
+        const target = artistElement(item);
+        const options = sources.get(name);
+        if (!list || !target || !options) return;
+        const source = options.find((option) => !option.used) ?? options[0];
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const to = range.getBoundingClientRect();
+        const dx = source.rect.left - to.left;
+        const dy = source.rect.top - to.top;
+        const scale =
+          source.fontSize / parseFloat(getComputedStyle(target).fontSize);
+        const timing = {
+          duration: moveDuration,
+          delay,
+          easing: moveEasing,
+          fill: "both" as const,
+        };
+
+        const ghost = document.createElement("span");
+        ghost.className = "artist-flying";
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.textContent = name;
+        ghost.style.left = `${source.rect.left - listRect.left}px`;
+        ghost.style.top = `${source.rect.top - listRect.top}px`;
+        ghost.style.maxWidth = `${Math.ceil(source.rect.width) + 1}px`;
+        ghost.style.font = source.font;
+        ghost.style.letterSpacing = source.letterSpacing;
+        ghost.style.color = source.color;
+        ghost.style.textDecoration = source.decoration;
+        ghost.style.textUnderlineOffset = source.underlineOffset;
+        list.appendChild(ghost);
+        ghost
+          .animate(
+            [
+              { transform: "none", opacity: 1 },
+              { opacity: 1, offset: 0.35 },
+              {
+                transform: `translate(${-dx}px, ${-dy}px) scale(${1 / scale})`,
+                opacity: 0,
+              },
+            ],
+            timing,
+          )
+          .finished.then(() => ghost.remove())
+          .catch(() => ghost.remove());
+
+        if (!source.used) {
+          source.used = true;
+          source.element.style.visibility = "hidden";
+        }
+        target.style.transformOrigin = "0 0";
+        target.animate(
+          [
+            {
+              transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+              opacity: 0,
+            },
+            { opacity: 0, offset: 0.35 },
+            { transform: "none", opacity: 1 },
+          ],
+          timing,
+        );
+      }
+
       function showArtists(artists: Artist[]) {
         if (!list || !status) return;
+        list
+          .querySelectorAll(".artist-flying")
+          .forEach((ghost) => ghost.remove());
         const existing = currentItems();
         const nextNames = new Set(artists.map((artist) => artist.key));
         const leaving = [...existing]
@@ -409,6 +536,9 @@ const dropdowns = [
         const start = leaving.length > 0 ? fadeDuration : 0;
 
         const listRect = list.getBoundingClientRect();
+        const sources = reducedMotion
+          ? new Map<string, NameSource[]>()
+          : nameSources(leaving);
         const leavingState = leaving.map((item) => ({
           item,
           rect: item.getBoundingClientRect(),
@@ -491,6 +621,13 @@ const dropdowns = [
           const before = first.get(item);
           if (!before) {
             fadeIn(item, 0, delay);
+            carryName(
+              item,
+              artists[index].artist ?? artists[index].name,
+              sources,
+              listRect,
+              delay,
+            );
             return;
           }
           const after = item.getBoundingClientRect();
@@ -715,6 +852,16 @@ const dropdowns = [
   .top-artists :global(.artist-leaving) {
     position: absolute;
     pointer-events: none;
+  }
+
+  .top-artists :global(.artist-flying) {
+    position: absolute;
+    z-index: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform-origin: 0 0;
   }
 
   .artist-placeholder {
