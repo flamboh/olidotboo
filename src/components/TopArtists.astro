@@ -145,7 +145,23 @@ const dropdowns = [
         const options =
           dropdown.querySelectorAll<HTMLButtonElement>("[data-value]");
 
+        const viewport = dropdown.querySelector<HTMLElement>(
+          ".dropdown-menu-viewport",
+        );
+
         function setOpen(open: boolean) {
+          if (open && trigger && viewport) {
+            const from = trigger.getBoundingClientRect();
+            const to = viewport.getBoundingClientRect();
+            viewport.style.setProperty(
+              "--clip-left",
+              `${Math.max(0, from.left - to.left)}px`,
+            );
+            viewport.style.setProperty(
+              "--clip-right",
+              `${Math.max(0, to.right - from.right)}px`,
+            );
+          }
           dropdown.dataset.open = String(open);
           trigger?.setAttribute("aria-expanded", String(open));
         }
@@ -793,27 +809,38 @@ const dropdowns = [
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease,
-      border-color var(--theme-fade) ease;
+      border-color 0.08s ease 0.3s;
+  }
+
+  .dropdown[data-open="true"] .dropdown-trigger {
+    border-bottom-color: var(--border);
+    transition:
+      color var(--theme-fade) ease,
+      background-color var(--theme-fade) ease,
+      border-color 0s;
   }
 
   .dropdown-menu-viewport {
     position: absolute;
     z-index: 2;
-    top: calc(100% - 1px);
+    top: 100%;
     left: calc(-0.25rem - 1px);
     width: max-content;
     min-width: calc(100% + 0.5rem + 2px);
     overflow: hidden;
     pointer-events: none;
     visibility: hidden;
-    transition: visibility 0s linear 0.34s;
+    clip-path: inset(0 var(--clip-right, 0px) 0 var(--clip-left, 0px));
+    transition:
+      clip-path 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
+      visibility 0s linear 0.34s;
   }
 
   .dropdown-menu {
     background: var(--bg);
     border: 1px solid var(--border);
     border-top: 0;
-    border-radius: 0 0 4px 4px;
+    border-bottom: 2px solid var(--fg-tertiary);
     transform: translateY(-100%);
     transition:
       transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
@@ -824,6 +851,7 @@ const dropdowns = [
   .dropdown[data-open="true"] .dropdown-menu-viewport {
     visibility: visible;
     pointer-events: auto;
+    clip-path: inset(0);
     transition-delay: 0s;
   }
 
@@ -938,7 +966,8 @@ const dropdowns = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dropdown-menu {
+    .dropdown-menu,
+    .dropdown-menu-viewport {
       transition: none;
     }
   }
