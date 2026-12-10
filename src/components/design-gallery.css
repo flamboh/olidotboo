@@ -70,8 +70,7 @@
 }
 
 .design-media img,
-.design-media video,
-.design-media .design-video-freeze {
+.design-media video {
   position: absolute;
   inset: 0;
   display: block;
@@ -212,6 +211,8 @@
 :root[data-design-morph="closing"] .design-lightbox-slides {
   position: relative;
   z-index: 2;
+  overflow: hidden !important;
+  touch-action: none !important;
 }
 
 :root[data-design-morph="closing"] .design-lightbox-content {
