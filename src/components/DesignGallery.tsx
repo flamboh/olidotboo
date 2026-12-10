@@ -54,6 +54,13 @@ type VideoWithFrameCallback = HTMLVideoElement & {
 const heroSizes = "(max-width: 640px) 100vw, 360px";
 const tileSizes = "(max-width: 640px) 50vw, 240px";
 
+const staleTransitionAttributes = [
+  "data-ramka-view-transition",
+  "data-ramka-crossfade",
+  "data-ramka-vt-preset",
+  "data-ramka-vt-isolate",
+];
+
 function prefersReducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -636,7 +643,19 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const tick = () => {
       if (generation !== openGeneration.current) return;
       if (performance.now() > until) {
-        if (!instantClosing.current) delete root.dataset.lightboxInstantClose;
+        if (instantClosing.current || lightbox.isOpen) return;
+        delete root.dataset.lightboxInstantClose;
+        if ((document as ActiveViewTransitionDocument).activeViewTransition) {
+          return;
+        }
+        for (const name of staleTransitionAttributes) {
+          root.removeAttribute(name);
+        }
+        document
+          .querySelectorAll<HTMLElement>('[style*="view-transition-name"]')
+          .forEach((element) =>
+            element.style.removeProperty("view-transition-name"),
+          );
         return;
       }
       root.dataset.lightboxInstantClose = "";
