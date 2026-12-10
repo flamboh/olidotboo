@@ -78,6 +78,8 @@ function cubicBezierEasing(x1: number, y1: number, x2: number, y2: number) {
 }
 
 const snappyEase = cubicBezierEasing(0.38, 0.66, 0, 1);
+const reverseEase = cubicBezierEasing(0.22, 0.61, 0.36, 1);
+const reverseCssEasing = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 const fmt = (n: number) => Number(n.toFixed(4));
 
 function toBox(rect: DOMRect): Box {
@@ -416,6 +418,7 @@ function slideInMedia(index: number, direction: 1 | -1) {
 }
 
 function pinCaptionToMedia(content: HTMLElement) {
+  if (document.documentElement.hasAttribute("data-design-morph")) return;
   const media = content.querySelector(
     "[data-ramka-item][data-active] .design-lightbox-media",
   );
@@ -485,6 +488,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const styledMorphNodes = useRef<HTMLElement[]>([]);
   const morphFallbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const openFreezeCleanup = useRef<(() => void) | null>(null);
+  const deferredVideoCapture = useRef<(() => void) | null>(null);
+  const deferredVideoCaptureRaf = useRef(0);
+  const suppressGridClickUntil = useRef(0);
   const openingPending = useRef(false);
   const calmCleanup = useRef<(() => void) | null>(null);
   const calmTileRef = useRef<HTMLElement | null>(null);
@@ -765,10 +771,30 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     pendingHandoff.current = handoff;
   };
 
+  const flushDeferredVideoCapture = () => {
+    if (deferredVideoCaptureRaf.current) {
+      cancelAnimationFrame(deferredVideoCaptureRaf.current);
+      deferredVideoCaptureRaf.current = 0;
+    }
+    const task = deferredVideoCapture.current;
+    deferredVideoCapture.current = null;
+    task?.();
+  };
+
+  const cancelDeferredVideoCapture = () => {
+    if (deferredVideoCaptureRaf.current) {
+      cancelAnimationFrame(deferredVideoCaptureRaf.current);
+      deferredVideoCaptureRaf.current = 0;
+    }
+    deferredVideoCapture.current = null;
+  };
+
   const prepareVideoCloseHandoff = (
     mediaEl: Element | null,
     tileMedia: HTMLElement | null,
+    deferCapture = false,
   ) => {
+    cancelDeferredVideoCapture();
     const target = mediaEl?.querySelector<HTMLVideoElement>("video") ?? null;
     const source = gridVideo(activeId.current);
     if (!target || !source || !tileMedia) {
@@ -781,9 +807,6 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       !existingFreeze &&
       hasMetadata(target) &&
       target.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
-    const freeze = !prefersReducedMotion()
-      ? (existingFreeze ?? (hasLiveTarget ? captureVideoFrame(target) : null))
-      : null;
     const time = hasLiveTarget
       ? target.currentTime
       : (pendingSeek.current ?? source.currentTime);
@@ -793,30 +816,50 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     } else {
       clearOpenFreeze();
     }
-    let tileFreeze: HTMLCanvasElement | null = null;
-    if (freeze && mediaEl) {
-      if (!existingFreeze) {
-        mediaEl
-          .querySelectorAll(".design-video-freeze")
-          .forEach((node) => node.remove());
-        mediaEl.appendChild(freeze);
-      }
-      tileMedia
-        .querySelectorAll(".design-video-freeze")
-        .forEach((node) => node.remove());
-      const tileBox = tileMedia.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const maxTileWidth = Math.max(320, Math.ceil(tileBox.width * dpr * 1.5));
-      tileFreeze = cloneFreezeCanvas(freeze, maxTileWidth);
-      if (tileFreeze) tileMedia.appendChild(tileFreeze);
-    }
     source.pause();
     source.dataset.held = "";
-    seekWhenReady(source, time);
-    setupTileHandoff(source, tileFreeze);
+
+    const completeCapture = () => {
+      let tileFreeze: HTMLCanvasElement | null = null;
+      if (!prefersReducedMotion()) {
+        tileMedia
+          .querySelectorAll(".design-video-freeze")
+          .forEach((node) => node.remove());
+        const tileBox = tileMedia.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const maxTileWidth = Math.max(
+          320,
+          Math.ceil(tileBox.width * dpr * 1.5),
+        );
+        if (existingFreeze) {
+          tileFreeze = cloneFreezeCanvas(existingFreeze, maxTileWidth);
+        } else if (
+          hasMetadata(target) &&
+          target.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+        ) {
+          tileFreeze = captureVideoFrame(target, maxTileWidth);
+        }
+        if (tileFreeze) tileMedia.appendChild(tileFreeze);
+      }
+      seekWhenReady(source, time);
+      setupTileHandoff(source, tileFreeze);
+    };
+
+    if (deferCapture && !existingFreeze && !prefersReducedMotion()) {
+      deferredVideoCapture.current = completeCapture;
+      deferredVideoCaptureRaf.current = requestAnimationFrame(() => {
+        deferredVideoCaptureRaf.current = 0;
+        const task = deferredVideoCapture.current;
+        deferredVideoCapture.current = null;
+        task?.();
+      });
+    } else {
+      completeCapture();
+    }
   };
 
   const finishInstantClose = () => {
+    flushDeferredVideoCapture();
     morphGen.current += 1;
     clearOpenFreeze();
     morphPhase.current = "idle";
@@ -898,7 +941,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     const layoutRadius = readBorderRadiusPx(mediaEl);
     const toRadius = readBorderRadiusPx(tileMedia);
 
-    prepareVideoCloseHandoff(mediaEl, tileMedia);
+    prepareVideoCloseHandoff(mediaEl, tileMedia, true);
 
     const widthSpan = Math.max(1, layoutRect.width - toRect.width);
     const progress = Math.max(
@@ -919,8 +962,10 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     document.documentElement.dataset.designMorph = "closing";
 
     const duration = wasOpening
-      ? Math.round(150 + progress * 130)
+      ? Math.round(180 + progress * 100)
       : closeMorphDuration;
+    const easeFn = wasOpening ? reverseEase : snappyEase;
+    const cssEase = wasOpening ? reverseCssEasing : snappyCssEasing;
     const fromRadius = toRadius + (layoutRadius - toRadius) * progress;
     const { mediaFrames, radiusFrames, innerFrames } = buildCoverMorphKeyframes(
       currentRect,
@@ -929,7 +974,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       fromRadius,
       toRadius,
       duration,
-      snappyEase,
+      easeFn,
     );
 
     const innerNodes = morphInnerElements(mediaEl);
@@ -967,7 +1012,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       anims.push(
         mediaEl.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: Math.round(duration * 0.65),
-          easing: snappyCssEasing,
+          easing: cssEase,
           fill: "forwards",
         }),
       );
@@ -979,7 +1024,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       anims.push(
         backdrop.animate([{ opacity: startOpacity }, { opacity: 0 }], {
           duration,
-          easing: snappyCssEasing,
+          easing: cssEase,
           fill: "forwards",
         }),
       );
@@ -991,16 +1036,18 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       anims.push(
         chrome.animate([{ opacity: chromeStart }, { opacity: 0 }], {
           duration,
-          easing: snappyCssEasing,
+          easing: cssEase,
           fill: "forwards",
         }),
       );
     }
 
-    const tlNow = document.timeline?.currentTime;
-    if (typeof tlNow === "number") {
-      for (const anim of anims) {
-        anim.startTime = tlNow;
+    if (!wasOpening) {
+      const tlNow = document.timeline?.currentTime;
+      if (typeof tlNow === "number") {
+        for (const anim of anims) {
+          anim.startTime = tlNow;
+        }
       }
     }
 
@@ -1185,6 +1232,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       clearMorphAnimations();
       delete document.documentElement.dataset.designMorph;
       morphPhase.current = "open";
+      pinCaptionToMedia(content);
       playActiveLightboxVideo();
     };
     morphFallbackTimer.current = setTimeout(
@@ -1213,6 +1261,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       document.removeEventListener("keydown", onKeyDown, true);
       clearMorphAnimations();
       clearOpenFreeze();
+      cancelDeferredVideoCapture();
       delete document.documentElement.dataset.designMorph;
       delete document.documentElement.dataset.lightboxInstantClose;
       calmCleanup.current?.();
@@ -1228,6 +1277,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     clearCalmReturn();
     clearMorphAnimations();
     clearOpenFreeze();
+    cancelDeferredVideoCapture();
     instantClosing.current = false;
     delete document.documentElement.dataset.lightboxInstantClose;
     delete document.documentElement.dataset.designMorph;
@@ -1322,7 +1372,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           ref={gridRef}
           onClickCapture={(event) => {
             if (
-              morphPhase.current !== "idle" &&
+              (morphPhase.current !== "idle" ||
+                performance.now() < suppressGridClickUntil.current) &&
               (event.target as Element).closest(".design-tile")
             ) {
               event.preventDefault();
@@ -1441,6 +1492,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
       <Lightbox.Portal className="design-lightbox">
         <Lightbox.Backdrop
           className="design-lightbox-backdrop"
+          onPointerDownCapture={(event) => {
+            if (morphPhase.current !== "opening") return;
+            if (isDoubleClickOfOpen(event)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            suppressGridClickUntil.current = performance.now() + 400;
+            startCloseMorph();
+          }}
           onClickCapture={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -1453,6 +1512,22 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           className="design-lightbox-content"
           aria-label="Things I made"
           onPointerDown={(event) => {
+            if (morphPhase.current === "opening") {
+              const isCloseButton = Boolean(
+                (event.target as Element).closest(".design-lightbox-close"),
+              );
+              if (
+                (isCloseButton || isEmptySpace(event)) &&
+                !isDoubleClickOfOpen(event)
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                emptyPress.current = null;
+                suppressGridClickUntil.current = performance.now() + 400;
+                startCloseMorph();
+                return;
+              }
+            }
             emptyPress.current = isEmptySpace(event)
               ? { x: event.clientX, y: event.clientY }
               : null;
