@@ -3,14 +3,18 @@ import { describe, expect, test } from "bun:test";
 import {
   decodeEntities,
   describeTrade,
+  leadArtist,
   metaContent,
   parseTrackLink,
   pickTrade,
+  readLimited,
+  sameSong,
   songFromApple,
   songFromBandcamp,
   songFromSoundcloud,
   songFromSpotify,
   songFromYoutube,
+  usefulTags,
 } from "./trade";
 
 describe("parseTrackLink", () => {
@@ -125,34 +129,165 @@ describe("reading song names", () => {
 describe("pickTrade", () => {
   const library = [
     { artist: "Slowdive", title: "Alison", url: "a", playcount: 9 },
-    {
-      artist: "Jane Remover",
-      title: "Dancing with your eyes closed",
-      url: "b",
-      playcount: 5,
-    },
+    { artist: "Slowdive", title: "Sugar for the Pill", url: "b", playcount: 4 },
+    { artist: "Jane Remover", title: "homeswitcher", url: "c", playcount: 5 },
+    { artist: "Björk", title: "Hyperballad", url: "d", playcount: 3 },
   ];
+  const none = { similar: [], tags: [] };
 
   test("never hands back the song it was given", () => {
     for (const roll of [0, 0.4, 0.99]) {
       expect(
-        pickTrade(library, { artist: "slowdive", title: "ALISON" }, () => roll)
-          ?.track.title,
-      ).toBe("Dancing with your eyes closed");
+        pickTrade(
+          library,
+          { artist: "slowdive", title: "ALISON" },
+          none,
+          () => roll,
+        ),
+      ).toEqual({
+        track: library[1],
+        reason: { kind: "artist", artist: "Slowdive" },
+      });
     }
+  });
+
+  test("prefers an artist close to theirs", () => {
+    expect(
+      pickTrade(
+        library,
+        { artist: "Lush", title: "Sweetness and Light" },
+        {
+          similar: ["Ride", "bjork", "Slowdive"],
+          tags: [{ name: "shoegaze", artists: ["Jane Remover"] }],
+        },
+        () => 0,
+      ),
+    ).toEqual({
+      track: library[3],
+      reason: { kind: "similar", artist: "Björk" },
+    });
+  });
+
+  test("falls back to a shared genre, then to anything", () => {
+    const received = { artist: "quannnic", title: "life imitates life" };
+    expect(
+      pickTrade(
+        library,
+        received,
+        {
+          similar: ["Nobody Here"],
+          tags: [
+            { name: "emo", artists: ["Nobody Here"] },
+            { name: "shoegaze", artists: ["JANE REMOVER"] },
+          ],
+        },
+        () => 0,
+      ),
+    ).toEqual({ track: library[2], reason: { kind: "tag", tag: "shoegaze" } });
+    expect(pickTrade(library, received, none, () => 0)?.reason).toEqual({
+      kind: "random",
+    });
+    expect(pickTrade(library, null, none, () => 0)?.reason).toEqual({
+      kind: "random",
+    });
+  });
+
+  test("finds the lead artist of a shared credit", () => {
+    expect(leadArtist("Post Malone, Swae Lee")).toBe("Post Malone");
+    expect(leadArtist("Charli xcx feat. Lorde")).toBe("Charli xcx");
+    expect(leadArtist("Slowdive")).toBe("Slowdive");
+  });
+
+  test("matches the lead artist of a shared credit before anything else", () => {
+    expect(
+      pickTrade(
+        library,
+        { artist: "Jane Remover, Dazegxd", title: "Magic I Want U" },
+        { similar: ["Slowdive"], tags: [] },
+        () => 0,
+      )?.reason,
+    ).toEqual({ kind: "artist", artist: "Jane Remover" });
+    expect(
+      pickTrade(
+        [library[0]],
+        { artist: "Slowdive, Someone", title: "Alison" },
+        none,
+      ),
+    ).toBeNull();
+  });
+
+  test("recognises the same song across catalogues", () => {
+    const song = { artist: "Slowdive", title: "Alison" };
+    expect(
+      sameSong(song, { artist: "slowdive", title: "Alison (Remastered)" }),
+    ).toBe(true);
+    expect(
+      sameSong(song, { artist: "Slowdive", title: "When the Sun Hits" }),
+    ).toBe(false);
+    expect(
+      sameSong(
+        { artist: "Air", title: "Alison" },
+        { artist: "Air Supply", title: "Alison" },
+      ),
+    ).toBe(false);
+  });
+
+  test("stops reading past the byte limit", async () => {
+    const stream = (text: string) => new Response(text).body;
+    expect(await readLimited(stream("hello"), 10, "reject")).toBe("hello");
+    expect(await readLimited(stream("hello world"), 5, "reject")).toBeNull();
+    expect(await readLimited(stream("hello world"), 5, "truncate")).toBe(
+      "hello",
+    );
+    expect(await readLimited(null, 5, "reject")).toBe("");
   });
 
   test("returns nothing from an empty library", () => {
     expect(pickTrade([], null)).toBeNull();
   });
 
+  test("skips tags that are not genres", () => {
+    expect(
+      usefulTags(
+        [
+          { name: "seen live", count: 100 },
+          { name: "Shoegaze", count: 90 },
+          { name: "british", count: 80 },
+          { name: "Slowdive", count: 70 },
+          { name: "90s", count: 60 },
+          { name: "dream pop", count: 50 },
+          { name: "ethereal", count: 40 },
+          { name: "indie", count: 30 },
+          { name: "noise", count: 2 },
+        ],
+        "Slowdive",
+      ),
+    ).toEqual(["shoegaze", "dream pop", "ethereal"]);
+  });
+
   test("describes the trade", () => {
+    const received = { artist: "Lush", title: "Ladykillers" };
+    expect(
+      describeTrade({ received, reason: { kind: "artist", artist: "Lush" } }),
+    ).toBe(
+      "Thanks for Ladykillers by Lush. I play Lush a lot too, so here's another of theirs.",
+    );
     expect(
       describeTrade({
-        received: { artist: "Slowdive", title: "Alison" },
-        reason: { kind: "random" },
+        received,
+        reason: { kind: "similar", artist: "Slowdive" },
       }),
-    ).toBe("Thanks for Alison by Slowdive. Here's one I've had on repeat.");
+    ).toBe(
+      "Thanks for Ladykillers by Lush. Lush sits close to Slowdive, who I play a lot.",
+    );
+    expect(
+      describeTrade({ received, reason: { kind: "tag", tag: "shoegaze" } }),
+    ).toBe(
+      "Thanks for Ladykillers by Lush. That's shoegaze, so here's some shoegaze I love.",
+    );
+    expect(describeTrade({ received, reason: { kind: "random" } })).toBe(
+      "Thanks for Ladykillers by Lush. Here's one I've had on repeat.",
+    );
     expect(describeTrade({ received: null, reason: { kind: "random" } })).toBe(
       "Thanks, I'll give it a listen. Here's one I've had on repeat.",
     );

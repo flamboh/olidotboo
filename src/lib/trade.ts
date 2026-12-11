@@ -169,29 +169,99 @@ export function normalize(text: string) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+export function leadArtist(artist: string) {
+  return artist.split(/,| & | feat\.? | ft\.? | featuring | x /i)[0].trim();
+}
+
 export function pickRandom<T>(items: T[], random: () => number) {
   return items[Math.min(items.length - 1, Math.floor(random() * items.length))];
 }
 
-export type Reason = { kind: "random" };
+export type Reason =
+  | { kind: "artist"; artist: string }
+  | { kind: "similar"; artist: string }
+  | { kind: "tag"; tag: string }
+  | { kind: "random" };
 
 export interface Trade {
   track: LibraryTrack;
   reason: Reason;
 }
 
+export interface Signals {
+  similar: string[];
+  tags: Array<{ name: string; artists: string[] }>;
+}
+
+const vagueTags =
+  /^(seen live|favou?rites?|favou?rite (songs|artists|albums)|(fe)?male vocalists?|all|love|loved|awesome|beautiful|cool|good|great|best|albums i own|spotify|under \d+ listeners|\d{2,4}s?|american|british|english|canadian|australian|german|french|swedish|japanese|korean|usa|uk)$/;
+
+export function usefulTags(
+  tags: Array<{ name: string; count: number }>,
+  artist: string,
+  limit = 3,
+) {
+  const own = normalize(artist);
+  return tags
+    .filter(
+      (tag) =>
+        tag.count >= 10 &&
+        !vagueTags.test(tag.name.toLowerCase()) &&
+        normalize(tag.name) !== own,
+    )
+    .slice(0, limit)
+    .map((tag) => tag.name.toLowerCase());
+}
+
 export function pickTrade(
   library: LibraryTrack[],
   received: Song | null,
+  signals: Signals = { similar: [], tags: [] },
   random: () => number = Math.random,
 ): Trade | null {
-  const theirs = received
-    ? normalize(received.artist) + normalize(received.title)
-    : null;
-  const pool = library.filter(
-    (track) => normalize(track.artist) + normalize(track.title) !== theirs,
-  );
+  const pool = received
+    ? library.filter((track) => !sameSong(track, received))
+    : library;
   if (pool.length === 0) return null;
+
+  const byArtist = new Map<string, LibraryTrack[]>();
+  for (const track of pool) {
+    const key = normalize(track.artist);
+    byArtist.set(key, [...(byArtist.get(key) ?? []), track]);
+  }
+
+  if (received) {
+    const same =
+      byArtist.get(normalize(received.artist)) ??
+      byArtist.get(normalize(leadArtist(received.artist)));
+    if (same) {
+      const track = pickRandom(same, random);
+      return { track, reason: { kind: "artist", artist: track.artist } };
+    }
+
+    const close = signals.similar
+      .flatMap((name) => {
+        const tracks = byArtist.get(normalize(name));
+        return tracks ? [tracks] : [];
+      })
+      .slice(0, 3);
+    if (close.length > 0) {
+      const track = pickRandom(pickRandom(close, random), random);
+      return { track, reason: { kind: "similar", artist: track.artist } };
+    }
+
+    for (const tag of signals.tags) {
+      const artists = new Set(tag.artists.map(normalize));
+      const tagged = [...byArtist]
+        .filter(([key]) => artists.has(key))
+        .map(([, tracks]) => tracks);
+      if (tagged.length > 0) {
+        const track = pickRandom(pickRandom(tagged, random), random);
+        return { track, reason: { kind: "tag", tag: tag.name } };
+      }
+    }
+  }
+
   return { track: pickRandom(pool, random), reason: { kind: "random" } };
 }
 
@@ -204,8 +274,60 @@ export interface TradeResponse {
 export function describeTrade(
   trade: Pick<TradeResponse, "received" | "reason">,
 ) {
-  const thanks = trade.received
-    ? `Thanks for ${trade.received.title} by ${trade.received.artist}.`
-    : "Thanks, I'll give it a listen.";
+  const { received, reason } = trade;
+  if (!received) {
+    return "Thanks, I'll give it a listen. Here's one I've had on repeat.";
+  }
+  const thanks = `Thanks for ${received.title} by ${received.artist}.`;
+  if (reason.kind === "artist") {
+    return `${thanks} I play ${reason.artist} a lot too, so here's another of theirs.`;
+  }
+  if (reason.kind === "similar") {
+    return `${thanks} ${received.artist} sits close to ${reason.artist}, who I play a lot.`;
+  }
+  if (reason.kind === "tag") {
+    return `${thanks} That's ${reason.tag}, so here's some ${reason.tag} I love.`;
+  }
   return `${thanks} Here's one I've had on repeat.`;
+}
+
+export async function readLimited(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+  onOverflow: "truncate" | "reject",
+) {
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      if (onOverflow === "reject") return null;
+      text += decoder.decode(
+        value.subarray(0, value.byteLength - (size - maxBytes)),
+      );
+      return text;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+export function sameSong(a: Song, b: Song) {
+  const [artistA, artistB] = [normalize(a.artist), normalize(b.artist)];
+  const [leadA, leadB] = [
+    normalize(leadArtist(a.artist)),
+    normalize(leadArtist(b.artist)),
+  ];
+  const [titleA, titleB] = [normalize(a.title), normalize(b.title)];
+  if (!titleA || !titleB || !leadA || !leadB) return false;
+  const artists = artistA === artistB || leadA === leadB;
+  const titles =
+    titleA === titleB || titleA.startsWith(titleB) || titleB.startsWith(titleA);
+  return artists && titles;
 }

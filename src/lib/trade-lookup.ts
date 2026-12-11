@@ -1,6 +1,7 @@
 import {
   metaContent,
-  normalize,
+  readLimited,
+  sameSong,
   songFromApple,
   songFromBandcamp,
   songFromSoundcloud,
@@ -18,8 +19,15 @@ async function getText(url: string) {
     headers: { "User-Agent": userAgent, "Accept-Language": "en" },
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw new Error(`Lookup failed with ${response.status}`);
-  return (await response.text()).slice(0, 400_000);
+  if (new URL(response.url).hostname !== new URL(url).hostname) {
+    await response.body?.cancel();
+    throw new Error("Lookup left its site");
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Lookup failed with ${response.status}`);
+  }
+  return (await readLimited(response.body, 400_000, "truncate")) ?? "";
 }
 
 async function getJson<T>(url: string) {
@@ -34,6 +42,7 @@ interface Oembed {
 interface DeezerResponse {
   data?: Array<{
     id?: number;
+    title?: string;
     artist?: { name?: string };
     album?: { cover_medium?: string };
   }>;
@@ -88,15 +97,14 @@ export async function findListing(track: LibraryTrack): Promise<Listing> {
     const data = await getJson<DeezerResponse>(
       `https://api.deezer.com/search?q=${term}&limit=5`,
     );
-    const artist = normalize(track.artist);
-    const match = data.data?.find((result) => {
-      const found = normalize(result.artist?.name ?? "");
-      return (
+    const match = data.data?.find(
+      (result) =>
         result.id !== undefined &&
-        found.length > 0 &&
-        (found.includes(artist) || artist.includes(found))
-      );
-    });
+        sameSong(track, {
+          artist: result.artist?.name ?? "",
+          title: result.title ?? "",
+        }),
+    );
     if (match) {
       return {
         url: `https://song.link/d/${match.id}`,
