@@ -12,20 +12,28 @@ export const limits = ["4", "8"] as const;
 
 export type Limit = (typeof limits)[number];
 
-export interface Artist {
+export const kinds = ["artists", "tracks", "albums"] as const;
+
+export type Kind = (typeof kinds)[number];
+
+export interface TopEntry {
   name: string;
+  artist?: string;
   playcount: number;
   url: string;
 }
 
-interface LastfmResponse {
-  topartists?: {
-    artist?: Array<{
-      name?: string;
-      playcount?: string;
-      url?: string;
-    }>;
-  };
+interface TopRow {
+  name?: string;
+  playcount?: string;
+  url?: string;
+  artist?: { name?: string };
+}
+
+interface TopResponse {
+  topartists?: { artist?: TopRow[] };
+  toptracks?: { track?: TopRow[] };
+  topalbums?: { album?: TopRow[] };
   error?: number;
   message?: string;
 }
@@ -256,31 +264,42 @@ export function isLimit(value: string): value is Limit {
   return limits.some((limit) => limit === value);
 }
 
-export async function getTopArtists(
+export function isKind(value: string): value is Kind {
+  return kinds.some((kind) => kind === value);
+}
+
+export function readTop(data: TopResponse, limit: number) {
+  const rows =
+    data.topartists?.artist ?? data.toptracks?.track ?? data.topalbums?.album;
+  if (!Array.isArray(rows)) throw new Error("Last.fm request failed");
+  return rows.slice(0, limit).flatMap((row) => {
+    const playcount = Number(row.playcount);
+    if (!row.name || !row.url || !Number.isFinite(playcount)) return [];
+    return [
+      {
+        name: row.name,
+        ...(row.artist?.name ? { artist: row.artist.name } : {}),
+        playcount,
+        url: row.url,
+      } satisfies TopEntry,
+    ];
+  });
+}
+
+export async function getTop(
+  kind: Kind,
   period: Period,
   limit: Limit,
   apiKey: string,
 ) {
-  const params = new URLSearchParams({
-    method: "user.gettopartists",
-    user: "flamboh",
-    period: periods[period],
-    limit,
-    format: "json",
-    api_key: apiKey,
-  });
-  const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${params}`, {
-    headers: { "User-Agent": "olidotboo/1.0 (https://oli.boo)" },
-  });
-  const data = (await response.json()) as LastfmResponse;
-
-  if (!response.ok || data.error || !Array.isArray(data.topartists?.artist)) {
-    throw new Error(data.message ?? "Last.fm request failed");
-  }
-
-  return data.topartists.artist.slice(0, Number(limit)).flatMap((artist) => {
-    const playcount = Number(artist.playcount);
-    if (!artist.name || !artist.url || !Number.isFinite(playcount)) return [];
-    return [{ name: artist.name, playcount, url: artist.url } satisfies Artist];
-  });
+  const data = await request<TopResponse>(
+    {
+      method: `user.gettop${kind}`,
+      user: "flamboh",
+      period: periods[period],
+      limit,
+    },
+    apiKey,
+  );
+  return readTop(data, Number(limit));
 }

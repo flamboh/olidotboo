@@ -21,7 +21,7 @@ import linkedinIcon from "@/assets/icons/linkedin.svg";
 import mailIcon from "@/assets/icons/mail.svg";
 import pleaseGodForbidIcon from "@/assets/icons/please-god-forbid.png";
 import oregonIcon from "@/assets/icons/oregon.svg";
-import quackhacksIcon from "@/assets/icons/quackhacks.png";
+import quackhacksIcon from "@/assets/icons/quackhacks.svg";
 import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";

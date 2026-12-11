@@ -3,11 +3,21 @@ const dropdowns = [
   {
     name: "count",
     lead: "Top",
-    label: "Number of artists",
+    label: "How many",
     selected: "4",
-    options: [4, 8].map((count) => ({
-      value: String(count),
-      text: `${count} artists`,
+    options: [
+      { value: "4", text: "four" },
+      { value: "8", text: "eight" },
+    ],
+  },
+  {
+    name: "kind",
+    lead: "",
+    label: "What to rank",
+    selected: "artists",
+    options: ["artists", "tracks", "albums"].map((kind) => ({
+      value: kind,
+      text: kind,
     })),
   },
   {
@@ -94,8 +104,10 @@ const dropdowns = [
 
   interface Artist {
     name: string;
+    artist?: string;
     playcount: number;
     url: string;
+    key: string;
   }
 
   document
@@ -118,6 +130,7 @@ const dropdowns = [
       let requestId = 0;
       let period = "180";
       let count = 4;
+      let kind = "artists";
 
       function setupDropdown(
         dropdown: HTMLElement,
@@ -132,10 +145,36 @@ const dropdowns = [
         const options =
           dropdown.querySelectorAll<HTMLButtonElement>("[data-value]");
 
+        const viewport = dropdown.querySelector<HTMLElement>(
+          ".dropdown-menu-viewport",
+        );
+
+        const menu = dropdown.querySelector<HTMLElement>(".dropdown-menu");
+
+        function fitLine() {
+          if (!trigger || !viewport) return;
+          const from = trigger.getBoundingClientRect();
+          const to = viewport.getBoundingClientRect();
+          viewport.style.setProperty(
+            "--clip-left",
+            `${Math.max(0, from.left - to.left)}px`,
+          );
+          viewport.style.setProperty(
+            "--clip-right",
+            `${Math.max(0, to.right - from.right)}px`,
+          );
+        }
+
         function setOpen(open: boolean) {
+          if (open) fitLine();
+          if (menu) menu.inert = !open;
           dropdown.dataset.open = String(open);
           trigger?.setAttribute("aria-expanded", String(open));
         }
+
+        fitLine();
+        if (menu) menu.inert = true;
+        void document.fonts.ready.then(fitLine);
 
         options.forEach((option) => {
           option.addEventListener("click", () => {
@@ -146,7 +185,28 @@ const dropdowns = [
                 other.removeAttribute("aria-current");
               }
             });
+            const before = dropdown.getBoundingClientRect().width;
             if (label) label.textContent = option.textContent?.trim() ?? "";
+            const after = dropdown.getBoundingClientRect().width;
+            fitLine();
+            if (!reducedMotion && before !== after) {
+              const timing = {
+                duration: 360,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              };
+              dropdown.animate(
+                [{ width: `${before}px` }, { width: `${after}px` }],
+                timing,
+              );
+              trigger?.animate(
+                [{ overflow: "clip" }, { overflow: "clip" }],
+                timing,
+              );
+              label?.animate([{ opacity: 0 }, { opacity: 1 }], {
+                duration: 240,
+                easing: "ease",
+              });
+            }
             setOpen(false);
             if (option.dataset.value) onSelect(option.dataset.value);
           });
@@ -172,31 +232,41 @@ const dropdowns = [
         });
       }
 
-      function loadArtists(period: string) {
-        let request = requests.get(period);
+      function loadArtists(kind: string, period: string) {
+        const id = `${kind}/${period}`;
+        let request = requests.get(id);
         if (!request) {
-          request = fetch(`/api/top-artists?period=${period}&limit=8`)
+          request = fetch(
+            `/api/top-artists?kind=${kind}&period=${period}&limit=8`,
+          )
             .then(async (response) => {
-              if (!response.ok) throw new Error("Unable to load top artists");
-              const data = (await response.json()) as { artists?: Artist[] };
-              if (!Array.isArray(data.artists)) {
+              if (!response.ok) throw new Error("Unable to load top list");
+              const data = (await response.json()) as {
+                items?: Omit<Artist, "key">[];
+              };
+              if (!Array.isArray(data.items)) {
                 throw new Error("Invalid response");
               }
-              return data.artists;
+              return data.items.map((item) => ({
+                ...item,
+                key: `${kind}/${item.artist ?? ""}/${item.name}`,
+              }));
             })
             .catch((error: unknown) => {
-              requests.delete(period);
+              requests.delete(id);
               throw error;
             });
-          requests.set(period, request);
+          requests.set(id, request);
         }
         return request;
       }
 
-      function prefetchOtherPeriods(period: string) {
+      function prefetchOtherPeriods(kind: string, period: string) {
         periodOptions.forEach((option) => {
           const other = option.dataset.value;
-          if (other && other !== period) loadArtists(other).catch(() => {});
+          if (other && other !== period) {
+            loadArtists(kind, other).catch(() => {});
+          }
         });
       }
 
@@ -207,7 +277,7 @@ const dropdowns = [
         const playcount = document.createElement("span");
         const label = document.createElement("span");
         item.className = "artist-item";
-        item.dataset.artist = artist.name;
+        item.dataset.artist = artist.key;
         link.className = "artist-name";
         count.className = "artist-count";
         playcount.className = "artist-playcount";
@@ -222,6 +292,13 @@ const dropdowns = [
         count.appendChild(playcount);
         count.appendChild(label);
         item.appendChild(link);
+        if (artist.artist) {
+          const by = document.createElement("span");
+          item.classList.add("artist-titled");
+          by.className = "artist-name artist-by";
+          by.textContent = artist.artist;
+          item.appendChild(by);
+        }
         item.appendChild(count);
         return item;
       }
@@ -268,10 +345,15 @@ const dropdowns = [
         );
       }
 
-      function fadeIn(element: Element, from: number, delay: number) {
+      function fadeIn(
+        element: Element,
+        from: number,
+        delay: number,
+        duration = moveDuration,
+      ) {
         if (from < 1) {
           element.animate([{ opacity: from }, { opacity: 1 }], {
-            duration: moveDuration,
+            duration,
             delay,
             easing: "ease",
             fill: "backwards",
@@ -361,10 +443,121 @@ const dropdowns = [
           .catch(() => {});
       }
 
+      interface NameSource {
+        element: HTMLElement;
+        rect: DOMRect;
+        color: string;
+        line: string;
+        delay: number | null;
+      }
+
+      function artistElement(item: Element) {
+        return (
+          item.querySelector<HTMLElement>(".artist-by") ??
+          item.querySelector<HTMLElement>(".artist-name")
+        );
+      }
+
+      function underline(element: Element) {
+        const style = getComputedStyle(element);
+        return style.textDecorationLine.includes("underline")
+          ? style.textDecorationColor
+          : "transparent";
+      }
+
+      function nameSources(items: Element[]) {
+        const sources = new Map<string, NameSource[]>();
+        items.forEach((item) => {
+          const element = artistElement(item);
+          const name = element?.textContent;
+          if (!element || !name) return;
+          sources.set(name, [
+            ...(sources.get(name) ?? []),
+            {
+              element,
+              rect: element.getBoundingClientRect(),
+              color: getComputedStyle(element).color,
+              line: underline(element),
+              delay: null,
+            },
+          ]);
+        });
+        return sources;
+      }
+
+      function carryName(
+        item: Element,
+        name: string,
+        sources: Map<string, NameSource[]>,
+        listRect: DOMRect,
+        delay: number,
+      ) {
+        const target = artistElement(item);
+        const options = sources.get(name);
+        if (!list || !target || !options) return null;
+        const source =
+          options.find((option) => option.delay === null) ?? options[0];
+        const first = source.delay === null;
+        const start = source.delay ?? delay;
+        source.delay = start;
+        const to = target.getBoundingClientRect();
+        const ghost = document.createElement("span");
+        ghost.className = "artist-name artist-flying";
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.textContent = name;
+        ghost.style.left = `${source.rect.left - listRect.left}px`;
+        ghost.style.top = `${source.rect.top - listRect.top}px`;
+        ghost.style.width = `${source.rect.width}px`;
+        list.appendChild(ghost);
+        if (!first) ghost.style.opacity = "0";
+        source.element.style.visibility = "hidden";
+        target.dataset.carried = "true";
+        const land = () => {
+          ghost.remove();
+          delete target.dataset.carried;
+        };
+        ghost
+          .animate(
+            [
+              {
+                transform: "none",
+                opacity: 1,
+                color: source.color,
+                textDecorationColor: source.line,
+              },
+              {
+                transform: `translate(${to.left - source.rect.left}px, ${to.top - source.rect.top}px)`,
+                opacity: 1,
+                color: getComputedStyle(target).color,
+                textDecorationColor: underline(target),
+              },
+            ],
+            {
+              duration: moveDuration,
+              delay: start,
+              easing: moveEasing,
+              fill: first ? "both" : "forwards",
+            },
+          )
+          .finished.then(land)
+          .catch(land);
+        return start;
+      }
+
+      let shownKind = kind;
+
       function showArtists(artists: Artist[]) {
+        const kindChanged = shownKind !== kind;
+        shownKind = kind;
         if (!list || !status) return;
+        list
+          .querySelectorAll(".artist-flying")
+          .forEach((ghost) => ghost.remove());
+        list
+          .querySelectorAll<HTMLElement>("[data-carried]")
+          .forEach((element) => delete element.dataset.carried);
         const existing = currentItems();
-        const nextNames = new Set(artists.map((artist) => artist.name));
+        const nextNames = new Set(artists.map((artist) => artist.key));
         const leaving = [...existing]
           .filter(([name]) => !nextNames.has(name))
           .map(([, item]) => item);
@@ -374,6 +567,10 @@ const dropdowns = [
         const start = leaving.length > 0 ? fadeDuration : 0;
 
         const listRect = list.getBoundingClientRect();
+        const sources =
+          reducedMotion || !kindChanged
+            ? new Map<string, NameSource[]>()
+            : nameSources(leaving);
         const leavingState = leaving.map((item) => ({
           item,
           rect: item.getBoundingClientRect(),
@@ -413,7 +610,7 @@ const dropdowns = [
         }
 
         const items = artists.map(
-          (artist) => existing.get(artist.name) ?? createItem(artist),
+          (artist) => existing.get(artist.key) ?? createItem(artist),
         );
         list.replaceChildren(
           ...items,
@@ -448,14 +645,30 @@ const dropdowns = [
 
         const delays = cascadeDelays(
           [...existing.keys()],
-          artists.map((artist) => artist.name),
+          artists.map((artist) => artist.key),
           cascadeStep,
         );
         items.forEach((item, index) => {
-          const delay = start + (delays.get(artists[index].name) ?? 0);
+          const delay = start + (delays.get(artists[index].key) ?? 0);
           const before = first.get(item);
           if (!before) {
-            fadeIn(item, 0, delay);
+            const carried = carryName(
+              item,
+              artists[index].artist ?? artists[index].name,
+              sources,
+              listRect,
+              delay,
+            );
+            if (kindChanged) {
+              fadeIn(
+                item,
+                0,
+                (carried ?? delay) + moveDuration * 0.45,
+                moveDuration * 0.55,
+              );
+            } else {
+              fadeIn(item, 0, delay);
+            }
             return;
           }
           const after = item.getBoundingClientRect();
@@ -498,7 +711,7 @@ const dropdowns = [
         }
         list.replaceChildren();
         list.setAttribute("aria-busy", "false");
-        status.textContent = "Top artists unavailable";
+        status.textContent = `Top ${kind} unavailable`;
         status.hidden = false;
         if (!reducedMotion) {
           status.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -513,10 +726,10 @@ const dropdowns = [
         list?.setAttribute("aria-busy", "true");
 
         try {
-          const artists = await loadArtists(period);
+          const artists = await loadArtists(kind, period);
           if (currentRequest !== requestId) return;
           showArtists(artists.slice(0, count));
-          prefetchOtherPeriods(period);
+          prefetchOtherPeriods(kind, period);
         } catch {
           if (currentRequest !== requestId) return;
           await showError(currentRequest);
@@ -529,6 +742,8 @@ const dropdowns = [
           setupDropdown(dropdown, (value) => {
             if (dropdown.dataset.dropdown === "count") {
               count = Number(value);
+            } else if (dropdown.dataset.dropdown === "kind") {
+              kind = value;
             } else {
               period = value;
             }
@@ -552,6 +767,20 @@ const dropdowns = [
 
   .top-artists-text {
     padding-inline: 0.28em;
+  }
+
+  .top-artists-text:empty {
+    padding-inline: 0.2em;
+  }
+
+  .top-artists-text:empty + .dropdown .dropdown-menu-viewport {
+    --clip-left: 3px;
+    left: -3px;
+    min-width: calc(100% + 0.25rem + 4px);
+  }
+
+  .top-artists-text:empty + .dropdown .dropdown-menu button {
+    padding-left: 2px;
   }
 
   .top-artists-text:first-child {
@@ -588,7 +817,7 @@ const dropdowns = [
     padding: 0 0 calc(0.5rem - 2px);
     white-space: nowrap;
     background: var(--bg);
-    border-bottom: 2px solid var(--fg-tertiary);
+    border-bottom: 2px solid var(--border);
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease,
@@ -596,22 +825,29 @@ const dropdowns = [
   }
 
   .dropdown-menu-viewport {
+    --clip-left: calc(0.25rem + 1px);
+    --clip-right: calc(0.25rem + 1px);
     position: absolute;
     z-index: 2;
-    top: calc(100% - 1px);
+    top: calc(100% - 2px);
     left: calc(-0.25rem - 1px);
     width: max-content;
     min-width: calc(100% + 0.5rem + 2px);
     overflow: hidden;
     pointer-events: none;
-    visibility: hidden;
-    transition: visibility 0s linear 0.34s;
+    clip-path: inset(0 var(--clip-right) 0 var(--clip-left));
+    transition: clip-path 0.34s cubic-bezier(0.22, 0.8, 0.25, 1);
   }
 
   .dropdown-menu {
+    display: flex;
+    flex-direction: column;
     background: var(--bg);
+    padding-top: 2px;
     border: 1px solid var(--border);
     border-top: 0;
+    border-bottom: 0;
+    padding-bottom: 2px;
     border-radius: 0 0 4px 4px;
     transform: translateY(-100%);
     transition:
@@ -620,13 +856,39 @@ const dropdowns = [
       border-color var(--theme-fade) ease;
   }
 
-  .dropdown[data-open="true"] .dropdown-menu-viewport {
-    visibility: visible;
-    pointer-events: auto;
-    transition-delay: 0s;
+  .dropdown-menu-viewport::before,
+  .dropdown-menu-viewport::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
   }
 
-  .dropdown[data-open="true"] .dropdown-menu {
+  .dropdown-menu-viewport::before {
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--border);
+    transition: background-color var(--theme-fade) ease;
+  }
+
+  .dropdown-menu-viewport::after {
+    z-index: 2;
+    inset: 0;
+    border-bottom: 2px solid var(--fg-tertiary);
+    border-radius: 0 0 4px 4px;
+    transform: translateY(calc(-100% + 2px));
+    transition:
+      transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
+      border-color var(--theme-fade) ease;
+  }
+
+  .dropdown[data-open="true"] .dropdown-menu-viewport {
+    pointer-events: auto;
+    clip-path: inset(0);
+  }
+
+  .dropdown[data-open="true"] .dropdown-menu,
+  .dropdown[data-open="true"] .dropdown-menu-viewport::after {
     transform: translateY(0);
   }
 
@@ -636,10 +898,15 @@ const dropdowns = [
     padding: 0.25rem;
     text-align: left;
     white-space: nowrap;
-    border-radius: 2px;
+    margin: 0;
+    border-radius: 0;
     transition:
       color var(--theme-fade) ease,
       background-color var(--theme-fade) ease;
+  }
+
+  .dropdown-menu button:last-child {
+    border-radius: 0 0 3px 3px;
   }
 
   .dropdown-menu button:hover {
@@ -664,6 +931,7 @@ const dropdowns = [
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start;
     gap: 0.875rem 2rem;
+    padding: 0;
     list-style: none;
   }
 
@@ -674,6 +942,18 @@ const dropdowns = [
   .top-artists :global(.artist-leaving) {
     position: absolute;
     pointer-events: none;
+  }
+
+  .top-artists :global(.artist-flying) {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  .top-artists :global([data-carried]) {
+    visibility: hidden;
   }
 
   .artist-placeholder {
@@ -692,6 +972,19 @@ const dropdowns = [
     font-variant-numeric: tabular-nums;
   }
 
+  .top-artists :global(.artist-titled .artist-count) {
+    display: inline-block;
+    margin-top: 0;
+    white-space: nowrap;
+  }
+
+  .top-artists :global(.artist-by) {
+    display: inline-block;
+    margin-right: 0.5rem;
+    color: var(--fg-secondary);
+    transition: color var(--theme-fade) ease;
+  }
+
   .top-artists :global(.artist-plays) {
     display: inline-block;
     white-space: pre;
@@ -704,8 +997,16 @@ const dropdowns = [
     font-size: var(--text-small);
   }
 
+  @media (max-width: 640px) {
+    ol {
+      gap: 0.875rem 1.25rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .dropdown-menu {
+    .dropdown-menu,
+    .dropdown-menu-viewport,
+    .dropdown-menu-viewport::after {
       transition: none;
     }
   }
