@@ -1,6 +1,7 @@
 ---
 import { Font } from "astro:assets";
 import Design from "@/components/Design.astro";
+import EntryIcon from "@/components/EntryIcon.astro";
 import GithubGraph from "@/components/GithubGraph.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
 import TopArtists from "@/components/TopArtists.astro";
@@ -149,29 +150,50 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
               {section.label}
             </h2>
             <div class="rows">
-              {section.entries.map((entry) => (
-                <article>
-                  <h3>
-                    <span class="entry-title">
-                      {entry.href ? (
-                        <a
-                          href={entry.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {entry.title}
-                        </a>
-                      ) : (
-                        entry.title
+              {section.entries.map((entry) => {
+                const roles = entry.roles ?? [];
+                const timeline = roles.length > 1;
+                return (
+                  <article>
+                    <h3>
+                      <span class="entry-heading">
+                        <EntryIcon icon={entry.icon} name={entry.title} />
+                        <span class="entry-title">
+                          {entry.href ? (
+                            <a
+                              href={entry.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {entry.title}
+                            </a>
+                          ) : (
+                            entry.title
+                          )}
+                        </span>
+                      </span>
+                      {roles.length === 1 && (
+                        <span class="subtitle">{roles[0].title}</span>
                       )}
-                    </span>
-                    {entry.subtitle && (
-                      <span class="subtitle">{entry.subtitle}</span>
+                    </h3>
+                    {timeline && (
+                      <ol class="timeline">
+                        {roles.map((role) => (
+                          <li>
+                            <span>{role.title}</span>
+                            {role.period && (
+                              <span class="period">{role.period}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
                     )}
-                  </h3>
-                  <p class="description">{entry.description}</p>
-                </article>
-              ))}
+                    {entry.description && (
+                      <p class="description">{entry.description}</p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </section>
         ))
@@ -513,7 +535,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       .entries h3 {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         column-gap: 1rem;
         font-size: inherit;
@@ -527,13 +549,78 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         letter-spacing: normal;
       }
 
+      .entry-heading {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-width: 0;
+      }
+
       .subtitle {
         font-size: var(--text-small);
         color: var(--fg-secondary);
       }
 
+      .timeline {
+        --icon-size: 1.125rem;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        margin-top: 0.5rem;
+        padding-left: calc(var(--icon-size) + 0.625rem);
+        list-style: none;
+        font-size: var(--text-small);
+        color: var(--fg-secondary);
+      }
+
+      .timeline::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0.65em;
+        left: calc(var(--icon-size) / 2);
+        width: 1px;
+        background: var(--border);
+        transition: background-color var(--theme-fade) ease;
+      }
+
+      .timeline li {
+        position: relative;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        column-gap: 1rem;
+      }
+
+      .timeline li::before {
+        content: "";
+        position: absolute;
+        top: 0.8em;
+        left: calc(var(--icon-size) / -2 - 0.625rem);
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--fg-tertiary);
+        transform: translate(-2px, -50%);
+        transition: background-color var(--theme-fade) ease;
+      }
+
+      .timeline li:first-child {
+        color: var(--fg);
+      }
+
+      .timeline li:first-child::before {
+        background: var(--accent);
+      }
+
+      .period {
+        color: var(--fg-tertiary);
+      }
+
       .description {
         margin-top: 0.25rem;
+        padding-left: 1.75rem;
         text-wrap: pretty;
       }
 

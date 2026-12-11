@@ -2,6 +2,11 @@ import type { ImageMetadata } from "astro";
 import albumListeningClubMp4 from "@/assets/design/album-listening-club.mp4";
 import albumListeningClub from "@/assets/design/album-listening-club.png";
 import albumListeningClubWebm from "@/assets/design/album-listening-club.webm";
+import albumListeningClubIcon from "@/assets/icons/album-listening-club.png";
+import quackhacksIcon from "@/assets/icons/quackhacks.svg";
+import t3CodeIcon from "@/assets/icons/t3-code.svg";
+import tagiumIcon from "@/assets/icons/tagium.svg";
+import theStoningIcon from "@/assets/icons/the-stoning.png";
 import pleaseGodForbidMp4 from "@/assets/design/please-god-forbid.mp4";
 import pleaseGodForbid from "@/assets/design/please-god-forbid.png";
 import pleaseGodForbidWebm from "@/assets/design/please-god-forbid.webm";
@@ -22,32 +27,43 @@ export const socials = [
   { label: "LinkedIn", href: "https://linkedin.com/in/oliboo" },
 ];
 
+export interface Role {
+  title: string;
+  period?: string;
+}
+
 export interface Entry {
   title: string;
-  subtitle?: string;
   href?: string;
-  description: string;
+  icon?: ImageMetadata;
+  roles?: Role[];
+  description?: string;
 }
 
 export const experience: Entry[] = [
   {
+    title: "Crescent",
+    roles: [{ title: "Member of Technical Staff" }],
+  },
+  {
     title: "T3 Code",
-    subtitle: "Contributor",
     href: "https://github.com/pingdotgg/t3code",
-    description:
-      "Maximizing comfort for the best agentic development environment.",
+    icon: t3CodeIcon,
+    roles: [{ title: "Contributor" }],
   },
   {
     title: "QuackHacks",
-    subtitle: "Software Engineer",
     href: "https://quackhacks.org/",
-    description: "Bringing Oregon hackathons to hundreds of attendees.",
+    icon: quackhacksIcon,
+    roles: [
+      { title: "Director of Finance", period: "Now" },
+      { title: "Software Engineer", period: "Earlier" },
+    ],
   },
   {
     title: "Oregon Networking Research Group",
-    subtitle: "Undergraduate Researcher",
     href: "https://onrg.gitlab.io/",
-    description: "Researching large-scale network telemetry.",
+    roles: [{ title: "Undergraduate Researcher" }],
   },
 ];
 
@@ -55,6 +71,7 @@ export const projects: Entry[] = [
   {
     title: "tagium",
     href: "https://tagium.app/",
+    icon: tagiumIcon,
     description: "Save tracks you love and update metadata all in the browser.",
   },
   {
@@ -66,12 +83,14 @@ export const projects: Entry[] = [
   {
     title: "Album Listening Club",
     href: "https://uoalbum.club",
+    icon: albumListeningClubIcon,
     description:
       "Social music discovery and live events at the University of Oregon.",
   },
   {
     title: "The Stoning",
     href: "https://thestoning.net",
+    icon: theStoningIcon,
     description: "Alternative music publication for Album Listening Club.",
   },
 ];
