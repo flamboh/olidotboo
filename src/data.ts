@@ -3,9 +3,14 @@ import albumListeningClubMp4 from "@/assets/design/album-listening-club.mp4";
 import albumListeningClub from "@/assets/design/album-listening-club.png";
 import albumListeningClubWebm from "@/assets/design/album-listening-club.webm";
 import albumListeningClubIcon from "@/assets/icons/album-listening-club.png";
+import githubIcon from "@/assets/icons/github.svg";
+import instagramIcon from "@/assets/icons/instagram.svg";
+import linkedinIcon from "@/assets/icons/linkedin.svg";
+import pleaseGodForbidIcon from "@/assets/icons/please-god-forbid.png";
 import quackhacksIcon from "@/assets/icons/quackhacks.svg";
 import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
+import twitterIcon from "@/assets/icons/twitter.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";
 import pleaseGodForbidMp4 from "@/assets/design/please-god-forbid.mp4";
 import pleaseGodForbid from "@/assets/design/please-god-forbid.png";
@@ -21,11 +26,45 @@ import theStoningWebm from "@/assets/design/the-stoning.webm";
 export const email = "hi@oli.boo";
 
 export const socials = [
-  { label: "GitHub", href: "https://github.com/flamboh" },
-  { label: "Twitter", href: "https://x.com/flambohh" },
-  { label: "Instagram", href: "https://instagram.com/flamb0h" },
-  { label: "LinkedIn", href: "https://linkedin.com/in/oliboo" },
+  { label: "Twitter", href: "https://x.com/flambohh", Icon: twitterIcon },
+  { label: "GitHub", href: "https://github.com/flamboh", Icon: githubIcon },
+  {
+    label: "Instagram",
+    href: "https://instagram.com/flamb0h",
+    Icon: instagramIcon,
+  },
+  {
+    label: "LinkedIn",
+    href: "https://linkedin.com/in/oliboo",
+    Icon: linkedinIcon,
+  },
 ];
+
+export interface Mention {
+  name: string;
+  href?: string;
+  icon?: ImageMetadata;
+}
+
+export const mentions = {
+  crescent: { name: "Crescent" },
+  t3Code: {
+    name: "T3 Code",
+    href: "https://github.com/pingdotgg/t3code",
+    icon: t3CodeIcon,
+  },
+  juno: { name: "Juno's", href: "https://www.instagram.com/chiefjuno/" },
+  pleaseGodForbid: {
+    name: "please god forbid",
+    href: "https://pleasegodforbid.com",
+    icon: pleaseGodForbidIcon,
+  },
+  albumListeningClub: {
+    name: "Album Listening Club",
+    href: "https://uoalbum.club",
+    icon: albumListeningClubIcon,
+  },
+} satisfies Record<string, Mention>;
 
 export interface Role {
   title: string;

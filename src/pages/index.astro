@@ -4,8 +4,9 @@ import Design from "@/components/Design.astro";
 import EntryIcon from "@/components/EntryIcon.astro";
 import GithubGraph from "@/components/GithubGraph.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
+import Mention from "@/components/Mention.astro";
 import TopArtists from "@/components/TopArtists.astro";
-import { email, experience, projects, socials } from "@/data";
+import { email, experience, mentions, projects, socials } from "@/data";
 import {
   bodyFontCss,
   bodyFontVariables,
@@ -104,23 +105,9 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
   <body>
     <main>
       <header class="masthead">
-        <div>
-          <h1>
-            Oliver Boorstein <span class="pronouns">he/they</span>
-          </h1>
-          <p class="tagline">
-            Tuned-in engineer<br />
-            Computers @ University of Oregon
-          </p>
-          <button
-            class="contact-line"
-            type="button"
-            data-copy-email
-            data-email={email}
-          >
-            Contact me: {email}
-          </button>
-        </div>
+        <h1>
+          Oliver Boorstein <span class="pronouns">he/they</span>
+        </h1>
         <div class="masthead-controls" data-nosnippet>
           <button type="button" data-theme-toggle aria-label="Switch theme">
             [Dark]
@@ -142,6 +129,56 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
           </label>
         </div>
       </header>
+
+      <section class="intro" aria-label="About">
+        <p>Hii I'm Oliver!</p>
+        <p>
+          I'm currently working on design and agent experiences at
+          <Mention {...mentions.crescent} />. I've also been contributing to
+          <Mention {...mentions.t3Code} /> and building websites in the music world
+          like
+          <a href={mentions.juno.href} target="_blank" rel="noopener noreferrer"
+            >{mentions.juno.name}</a
+          >
+          <Mention {...mentions.pleaseGodForbid} /> and
+          <Mention {...mentions.albumListeningClub} />.
+        </p>
+        <p>
+          You can reach me by
+          <button
+            class="copy-email"
+            type="button"
+            title={email}
+            data-copy-email
+            data-email={email}
+            >email<span class="copy-status" role="status" data-copy-status
+            ></span></button
+          >, or find me on
+          {
+            socials.map((social, index) => [
+              index === socials.length - 1 ? "and " : "",
+              <a
+                class="mention"
+                href={social.href}
+                target="_blank"
+                rel="me noopener noreferrer"
+              >
+                {[
+                  <social.Icon
+                    class="social-icon"
+                    width={16}
+                    height={16}
+                    fill="currentColor"
+                    aria-hidden="true"
+                  />,
+                  social.label,
+                ]}
+              </a>,
+              index < socials.length - 1 ? ", " : ".",
+            ])
+          }
+        </p>
+      </section>
 
       {
         sections.map((section) => (
@@ -207,20 +244,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         <LastfmHeatmap />
         <TopArtists />
       </section>
-
-      <footer>
-        {
-          socials.map((social) => (
-            <a
-              href={social.href}
-              target={social.href.startsWith("/") ? undefined : "_blank"}
-              rel="me noopener noreferrer"
-            >
-              {social.label}
-            </a>
-          ))
-        }
-      </footer>
     </main>
 
     <script>
@@ -289,16 +312,19 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       const copyButton =
         document.querySelector<HTMLButtonElement>("[data-copy-email]");
-      const copyLabel = copyButton?.textContent ?? "";
+      const copyStatus =
+        copyButton?.querySelector<HTMLElement>("[data-copy-status]");
       copyButton?.addEventListener("click", async () => {
+        if (!copyStatus) return;
         const address = copyButton.dataset.email ?? "";
         try {
           await navigator.clipboard.writeText(address);
-          copyButton.textContent = "Copied!";
+          copyStatus.textContent = `Copied ${address}`;
         } catch {
-          copyButton.textContent = "Copy failed";
+          copyStatus.textContent = address;
         }
-        setTimeout(() => (copyButton.textContent = copyLabel), 1600);
+        copyButton.dataset.copied = "true";
+        setTimeout(() => delete copyButton.dataset.copied, 1600);
       });
     </script>
 
@@ -359,10 +385,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       }
 
       main > .masthead,
+      main > .intro,
       main > .entries,
       main > .design,
-      main > section[aria-labelledby="activity-label"],
-      main > footer {
+      main > section[aria-labelledby="activity-label"] {
         animation: page-enter 0.48s cubic-bezier(0.22, 0.8, 0.25, 1) both;
       }
 
@@ -380,10 +406,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       main > section[aria-labelledby="activity-label"] {
         animation-delay: 0.1s;
-      }
-
-      main > footer {
-        animation-delay: 0.15s;
       }
 
       @keyframes page-enter {
@@ -441,18 +463,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         color: var(--fg-tertiary);
       }
 
-      .tagline {
-        margin-top: 0.25rem;
-        text-wrap: balance;
-      }
-
-      .contact-line {
-        display: block;
-        margin-top: 0.5rem;
-        color: var(--fg-secondary);
-        font-size: var(--text-small);
-      }
-
       button {
         font: inherit;
         color: var(--fg-secondary);
@@ -465,6 +475,71 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       button:hover {
         color: var(--accent);
+      }
+
+      .intro {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+        margin-top: 1.5rem;
+        text-wrap: pretty;
+      }
+
+      .mention {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.3em;
+        white-space: nowrap;
+      }
+
+      .mention .entry-icon {
+        flex-shrink: 0;
+        transform: translateY(0.15em);
+      }
+
+      .social-icon {
+        flex-shrink: 0;
+        width: 1em;
+        height: 1em;
+        transform: translateY(0.125em);
+      }
+
+      .copy-email {
+        position: relative;
+        color: var(--fg);
+        text-decoration: underline;
+        text-decoration-color: var(--fg-tertiary);
+        text-underline-offset: 3px;
+        transition: var(--theme-fade) ease;
+        transition-property: color, text-decoration-color;
+      }
+
+      .copy-email:hover {
+        text-decoration-color: var(--accent);
+      }
+
+      .copy-status {
+        position: absolute;
+        bottom: calc(100% + 0.375rem);
+        left: 50%;
+        padding: 0.125rem 0.5rem;
+        color: var(--fg);
+        font-size: var(--text-small);
+        white-space: nowrap;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 4px);
+        transition:
+          opacity 0.18s ease,
+          transform 0.18s ease;
+      }
+
+      .copy-email[data-copied] .copy-status {
+        opacity: 1;
+        transform: translate(-50%, 0);
       }
 
       .masthead-controls {
@@ -624,29 +699,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         text-wrap: pretty;
       }
 
-      footer {
-        margin-top: var(--section-gap);
-        padding-top: 1rem;
-        border-top: 1px solid var(--border);
-        transition: border-color var(--theme-fade) ease;
-        display: flex;
-        flex-wrap: wrap;
-        column-gap: 1.25rem;
-        row-gap: 0.5rem;
-        font-size: var(--text-small);
-      }
-
-      footer a,
-      footer button {
-        color: var(--fg-secondary);
-        text-decoration: none;
-      }
-
-      footer a:hover,
-      footer button:hover {
-        color: var(--accent);
-      }
-
       @media (max-width: 640px) {
         main {
           padding-top: 2.5rem;
@@ -656,10 +708,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
 
       @media (prefers-reduced-motion: reduce) {
         main > .masthead,
+        main > .intro,
         main > .entries,
         main > .design,
-        main > section[aria-labelledby="activity-label"],
-        main > footer {
+        main > section[aria-labelledby="activity-label"] {
           animation: none;
         }
       }
