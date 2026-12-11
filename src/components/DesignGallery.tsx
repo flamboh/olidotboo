@@ -125,7 +125,9 @@ function autoplayWhenVisible(
   const observer = new IntersectionObserver(([entry]) => {
     if (entry?.isIntersecting) {
       loadSeekableSource(video, source)
-        .then(() => video.play())
+        .then(() => {
+          if (video.dataset.held === undefined) return video.play();
+        })
         .catch(() => {});
     } else video.pause();
   });
@@ -257,6 +259,100 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
   const activeIndex = useRef(0);
   const pendingSeek = useRef<number | null>(null);
   const emptyPress = useRef<{ x: number; y: number } | null>(null);
+  const opening = useRef(false);
+  const closeQueued = useRef(false);
+  const openingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const finishOpening = () => {
+    clearTimeout(openingTimer.current);
+    opening.current = false;
+    if (!closeQueued.current) return false;
+    closeQueued.current = false;
+    lightbox.close();
+    return true;
+  };
+
+  const startOpening = () => {
+    opening.current = true;
+    closeQueued.current = false;
+    clearTimeout(openingTimer.current);
+    openingTimer.current = setTimeout(finishOpening, 900);
+  };
+
+  const queueEscape = (grid: HTMLElement | null) => {
+    if (!grid) return;
+    const hold = (event: KeyboardEvent) => {
+      if (!opening.current || event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeQueued.current = true;
+    };
+    const holdClick = (event: PointerEvent) => {
+      if (!opening.current || !(event.target instanceof Element)) return;
+      const content = document.querySelector("[data-ramka-content]");
+      if (content?.contains(event.target)) return;
+      if (event.target.closest(".design-tile")) return;
+      if (!content) {
+        closeQueued.current = true;
+        return;
+      }
+      const under = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return (
+          event.clientX >= box.left &&
+          event.clientX <= box.right &&
+          event.clientY >= box.top &&
+          event.clientY <= box.bottom
+        );
+      };
+      const close = content.querySelector(".design-lightbox-close");
+      const occupied = [
+        ...content.querySelectorAll(
+          "[data-ramka-item][data-active] .design-lightbox-media, .design-lightbox-nav, .design-lightbox-caption",
+        ),
+      ].some(under);
+      if ((close && under(close)) || !occupied) closeQueued.current = true;
+    };
+    document.addEventListener("keydown", hold, true);
+    document.addEventListener("click", holdClick, true);
+    return () => {
+      document.removeEventListener("keydown", hold, true);
+      document.removeEventListener("click", holdClick, true);
+    };
+  };
+
+  const resumeAfterClose = (video: HTMLVideoElement) => {
+    const started = performance.now();
+    let seen = false;
+    video.dataset.held = "";
+    const check = () => {
+      const elapsed = performance.now() - started;
+      const morphing =
+        Boolean(
+          (document as Document & { activeViewTransition?: unknown })
+            .activeViewTransition,
+        ) ||
+        document
+          .getAnimations()
+          .some((animation) =>
+            (
+              animation.effect as KeyframeEffect | null
+            )?.pseudoElement?.startsWith("::view-transition"),
+          );
+      seen ||= morphing;
+      const waiting = seen ? morphing : elapsed < 700;
+      if (waiting && elapsed < 6000) {
+        requestAnimationFrame(check);
+        return;
+      }
+      delete video.dataset.held;
+      const box = video.getBoundingClientRect();
+      const visible = box.bottom > 0 && box.top < window.innerHeight;
+      if (visible && !prefersReducedMotion()) video.play().catch(() => {});
+    };
+    requestAnimationFrame(check);
+  };
+
   const [lightbox] = useState(() => Lightbox.createHandle());
   const layout = bentoLayout(works.length);
   const hiddenWorks = works.slice(layout.tiles.length);
@@ -277,6 +373,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
     );
 
   const openWork = (id: string) => {
+    startOpening();
     activeId.current = id;
     activeIndex.current = works.findIndex((work) => work.id === id);
     pendingSeek.current = gridVideo(id)?.currentTime ?? null;
@@ -326,8 +423,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         pendingSeek.current = null;
         if (target && time !== null) await whenSeeked(target, time, 400);
       }}
-      onOpenChangeComplete={(open) => {
-        if (!open) return;
+      onOpenChangeComplete={(opened) => {
+        if (!opened) return;
+        if (finishOpening()) return;
         const target = activeLightboxVideo();
         if (target && pendingSeek.current !== null) {
           seekWhenReady(target, pendingSeek.current);
@@ -341,7 +439,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         const target = destination?.querySelector("video");
         const source = gridVideo(activeId.current);
         if (target && source && hasMetadata(target)) {
+          source.pause();
           source.currentTime = target.currentTime;
+          resumeAfterClose(source);
         }
       }}
     >
@@ -350,7 +450,13 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
           className="design-grid"
           ref={(grid) => {
             gridRef.current = grid;
-            if (grid) return preloadWhenIdle(works);
+            if (!grid) return;
+            const stopPreload = preloadWhenIdle(works);
+            const stopEscape = queueEscape(grid);
+            return () => {
+              stopPreload?.();
+              stopEscape?.();
+            };
           }}
           style={
             {
@@ -376,13 +482,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                     ? `Open ${work.title} and ${overflow.length} more`
                     : `Open ${work.title}`
                 }
-                crossfade={
-                  overflow.length > 0
-                    ? "both"
-                    : work.video
-                      ? "close"
-                      : undefined
-                }
+                crossfade={overflow.length > 0 ? "both" : undefined}
                 onClick={() => openWork(work.id)}
                 onPointerEnter={() => preloadFullImage(work.image)}
                 onFocus={() => preloadFullImage(work.image)}
@@ -478,6 +578,14 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               ? { x: event.clientX, y: event.clientY }
               : null;
           }}
+          onClickCapture={(event) => {
+            if (!opening.current) return;
+            if (!(event.target as Element).closest(".design-lightbox-close"))
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeQueued.current = true;
+          }}
           onClick={(event) => {
             const start = emptyPress.current;
             emptyPress.current = null;
@@ -486,7 +594,9 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               event.clientX - start.x,
               event.clientY - start.y,
             );
-            if (moved < 10) lightbox.close();
+            if (moved >= 10) return;
+            if (opening.current) closeQueued.current = true;
+            else lightbox.close();
           }}
         >
           <Lightbox.Slides
@@ -546,7 +656,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
             <Lightbox.Counter className="design-lightbox-counter">
               {({ current, total }) => `${current} / ${total}`}
             </Lightbox.Counter>
-            <Lightbox.Close className="design-lightbox-button">
+            <Lightbox.Close className="design-lightbox-button design-lightbox-close">
               Close
             </Lightbox.Close>
           </div>
