@@ -855,13 +855,21 @@ const dropdowns = [
       border-color var(--theme-fade) ease;
   }
 
+  .dropdown-menu-viewport::before,
   .dropdown-menu-viewport::after {
     content: "";
     position: absolute;
+    z-index: 1;
     inset: 0 0 auto;
     height: 2px;
     background: var(--border);
     transition: background-color var(--theme-fade) ease;
+  }
+
+  .dropdown-menu-viewport::after {
+    left: var(--clip-left);
+    right: var(--clip-right);
+    background: var(--fg-tertiary);
   }
 
   .dropdown[data-open="true"] .dropdown-menu-viewport {
