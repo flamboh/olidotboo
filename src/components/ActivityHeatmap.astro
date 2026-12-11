@@ -61,21 +61,14 @@ const totalLabel = source === "github" ? "contributions" : "plays";
 
   const pageRoot = document.documentElement;
   const svgResponses = new Map<string, Promise<string>>();
-  // Both themed variants per image, built and decoded up front so a theme
-  // switch is a lookup rather than a fetch, a blob and a decode.
   const themedUrls = new WeakMap<
     HTMLImageElement,
     Partial<Record<SvgTheme, string>>
   >();
-  // Read from CSS so the cleanup timing follows --crossfade, including the
-  // dev-only slow-motion override.
   const crossfadeDuration =
     parseFloat(getComputedStyle(pageRoot).getPropertyValue("--crossfade")) *
       1000 || 220;
 
-  // The heatmap is an <img>, so a theme switch replaces the whole bitmap at
-  // once. Fade the outgoing frame out over the incoming one to match the
-  // page's own theme transition.
   function crossfade(image: HTMLImageElement, nextSrc: string) {
     const ghost = document.createElement("img");
     ghost.className = "activity-heatmap-ghost";
@@ -85,8 +78,6 @@ const totalLabel = source === "github" ? "contributions" : "plays";
     image.parentElement?.appendChild(ghost);
 
     image.src = nextSrc;
-    // Force the ghost's starting opacity to be computed; without this the
-    // browser only ever sees the final value and skips the transition.
     void getComputedStyle(ghost).opacity;
     ghost.dataset.fading = "true";
     setTimeout(() => ghost.remove(), crossfadeDuration + 60);
@@ -104,8 +95,6 @@ const totalLabel = source === "github" ? "contributions" : "plays";
     return request;
   }
 
-  // Both variants are held for the life of the page, so the URLs are never
-  // revoked — two small SVG blobs per heatmap.
   async function prepareThemes(image: HTMLImageElement, endpoint: string) {
     const svg = await getSvg(endpoint);
     const variants = themedUrls.get(image) ?? {};
@@ -117,7 +106,6 @@ const totalLabel = source === "github" ? "contributions" : "plays";
         variants[variant] = URL.createObjectURL(
           new Blob([applySvgTheme(svg, variant)], { type: "image/svg+xml" }),
         );
-        // Decode now so the swap can't flash an empty frame later.
         const preload = new Image();
         preload.src = variants[variant];
         await preload.decode().catch(() => undefined);
@@ -147,9 +135,7 @@ const totalLabel = source === "github" ? "contributions" : "plays";
       } else {
         image.src = next;
       }
-    } catch {
-      // Keep the endpoint-rendered image as a fallback if fetching fails.
-    }
+    } catch {}
   }
 
   function syncActivityImageThemes() {
@@ -258,8 +244,6 @@ const totalLabel = source === "github" ? "contributions" : "plays";
     overflow-y: hidden;
   }
 
-  /* The ghost is created by the crossfade script, so it never gets this
-     component's scope attribute — it has to be targeted globally. */
   .activity-heatmap :global(.activity-heatmap-ghost) {
     position: absolute;
     top: 0;
