@@ -94,7 +94,7 @@ export const mentions = {
 
 export interface Role {
   title: string;
-  period?: string;
+  period: string;
 }
 
 export interface Entry {
@@ -109,13 +109,13 @@ export const experience: Entry[] = [
     title: mentions.crescent.name,
     href: mentions.crescent.href,
     icon: mentions.crescent.icon,
-    roles: [{ title: "Member of Technical Staff" }],
+    roles: [{ title: "Member of Technical Staff", period: "Now" }],
   },
   {
     title: mentions.t3Code.name,
     href: mentions.t3Code.href,
     icon: mentions.t3Code.icon,
-    roles: [{ title: "Contributor" }],
+    roles: [{ title: "Contributor", period: "Now" }],
   },
   {
     title: "QuackHacks",
@@ -129,7 +129,7 @@ export const experience: Entry[] = [
   {
     title: "Oregon Networking Research Group",
     href: "https://onrg.gitlab.io/",
-    roles: [{ title: "Undergraduate Researcher" }],
+    roles: [{ title: "Undergraduate Researcher", period: "Now" }],
   },
 ];
 
