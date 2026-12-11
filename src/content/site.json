@@ -4,8 +4,8 @@
   "tagline": ["Tuned-in engineer", "Computers @ Oregon"],
   "intro": [
     "Hii, I'm Oliver!",
-    "I'll be graduating from the {uoregon} in June!",
     "I'm currently working on product and agent experience at {crescent}. I've also been contributing to {t3Code} and building websites in the music world – like {juno}'s {pleaseGodForbid} and {tagium}.",
+    "I'll be graduating from the {uoregon} in June!",
     "You can reach me by {email}, or find me on the {internet}."
   ],
   "emailLabel": "email",
@@ -13,7 +13,7 @@
     "experience": "What I do",
     "made": "Things I made",
     "activity": "Streaks",
-    "trade": "Trade songs"
+    "trade": "Trade music"
   },
   "mentions": {
     "crescent": "Crescent",
@@ -89,7 +89,6 @@
       "description": "A link preview card I designed and contributed to T3 Code."
     }
   },
-  "tradeLead": "Send me a track you love and I'll give you one of mine. Spotify, Apple Music, YouTube, SoundCloud and Bandcamp links work.",
   "internetLabel": "internet",
   "blurbs": {
     "crescent": "Banking built to amplify nonprofits and businesses.",

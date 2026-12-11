@@ -150,6 +150,104 @@ export async function getTagArtists(tag: string, apiKey: string) {
   return names(data.topartists?.artist);
 }
 
+interface PlaysResponse {
+  track?: { userplaycount?: string };
+  artist?: { stats?: { userplaycount?: string } };
+  error?: number;
+  message?: string;
+}
+
+async function plays(params: Record<string, string>, apiKey: string) {
+  try {
+    const data = await request<PlaysResponse>(
+      { ...params, username: "flamboh", autocorrect: "1" },
+      apiKey,
+    );
+    const count = Number(
+      data.track?.userplaycount ?? data.artist?.stats?.userplaycount,
+    );
+    return Number.isFinite(count) ? count : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getTrackPlays(artist: string, track: string, apiKey: string) {
+  return plays({ method: "track.getInfo", artist, track }, apiKey);
+}
+
+export function getArtistPlays(artist: string, apiKey: string) {
+  return plays({ method: "artist.getInfo", artist }, apiKey);
+}
+
+interface AlbumResponse {
+  album?: {
+    userplaycount?: number | string;
+    tracks?: { track?: Array<{ name?: string }> | { name?: string } };
+  };
+  error?: number;
+  message?: string;
+}
+
+export async function getAlbumFavourite(
+  artist: string,
+  album: string,
+  apiKey: string,
+) {
+  try {
+    const data = await request<AlbumResponse>(
+      {
+        method: "album.getInfo",
+        artist,
+        album,
+        username: "flamboh",
+        autocorrect: "1",
+      },
+      apiKey,
+    );
+    if (!(Number(data.album?.userplaycount) > 0)) return null;
+    const listed = data.album?.tracks?.track;
+    const tracks = names(
+      Array.isArray(listed) ? listed : listed ? [listed] : [],
+    ).slice(0, 20);
+    const counts = await Promise.all(
+      tracks.map((track) => getTrackPlays(artist, track, apiKey)),
+    );
+    const most = Math.max(0, ...counts);
+    return most > 0 ? tracks[counts.indexOf(most)] : null;
+  } catch {
+    return null;
+  }
+}
+
+interface BarResponse {
+  topartists?: { artist?: Array<{ playcount?: string }> };
+  toptracks?: { track?: Array<{ playcount?: string }> };
+  error?: number;
+  message?: string;
+}
+
+async function lowestOfTop(method: string, limit: number, apiKey: string) {
+  const data = await request<BarResponse>(
+    { method, user: "flamboh", period: "overall", limit: String(limit) },
+    apiKey,
+  );
+  const rows = data.topartists?.artist ?? data.toptracks?.track;
+  const count = Array.isArray(rows) ? Number(rows.at(-1)?.playcount) : NaN;
+  if (!Number.isFinite(count) || count <= 0) {
+    throw new Error("Last.fm request failed");
+  }
+  return count;
+}
+
+export async function getLoveBars(apiKey: string) {
+  const [loveArtist, loveTrack] = await Promise.all([
+    lowestOfTop("user.gettopartists", 40, apiKey),
+    lowestOfTop("user.gettoptracks", 100, apiKey),
+  ]);
+  return { loveArtist, loveTrack };
+}
+
 export function isPeriod(value: string): value is Period {
   return value in periods;
 }

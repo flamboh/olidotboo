@@ -2,22 +2,31 @@ import { LASTFM_API_KEY } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import {
+  getAlbumFavourite,
+  getArtistPlays,
   getArtistTags,
   getSimilarArtists,
+  getLoveBars,
   getTagArtists,
   getTopTracks,
+  getTrackPlays,
 } from "@/lib/lastfm";
 import {
+  defaultBars,
+  howHeard,
   leadArtist,
   normalize,
   parseTrackLink,
   pickTrade,
   readLimited,
+  readSeen,
+  serviceLink,
   usefulTags,
   type LibraryTrack,
+  type Received,
   type Song,
 } from "@/lib/trade";
-import { findListing, lookupSong } from "@/lib/trade-lookup";
+import { findListing, findYoutube, lookupSong } from "@/lib/trade-lookup";
 
 export const prerender = false;
 
@@ -79,19 +88,75 @@ function getSignals(request: Request, artist: string) {
   );
 }
 
+function creditedArtists(song: Song) {
+  return [...new Set([song.artist, leadArtist(song.artist)])];
+}
+
+async function getPlays(request: Request, received: Received | null) {
+  if (!received) return { track: 0, artist: 0, favourite: null };
+  const artists = creditedArtists(received);
+  const album = received.kind === "album";
+  const [track, artist, favourite] = await Promise.all([
+    album
+      ? [0]
+      : Promise.all(
+          artists.map((name) =>
+            getTrackPlays(name, received.title, LASTFM_API_KEY),
+          ),
+        ),
+    Promise.all(artists.map((name) => getArtistPlays(name, LASTFM_API_KEY))),
+    album
+      ? cached(
+          request,
+          `favourite/${encodeURIComponent(normalize(received.artist) + "/" + normalize(received.title))}`,
+          86400,
+          async () => ({
+            title: await getAlbumFavourite(
+              leadArtist(received.artist),
+              received.title,
+              LASTFM_API_KEY,
+            ),
+          }),
+        )
+      : { title: null },
+  ]);
+  return {
+    track: Math.max(...track),
+    artist: Math.max(...artist),
+    favourite: favourite.title,
+  };
+}
+
+async function getBars(request: Request) {
+  try {
+    return await cached(request, "bars", 21600, () =>
+      getLoveBars(LASTFM_API_KEY),
+    );
+  } catch (error) {
+    console.error("Last.fm bars lookup failed", error);
+    return defaultBars;
+  }
+}
+
 async function match(
   request: Request,
   library: LibraryTrack[],
   received: Song | null,
+  seen: string[],
 ) {
-  const direct = pickTrade(library, received);
-  if (!received || direct?.reason.kind !== "random") return direct;
-  const artists = [...new Set([received.artist, leadArtist(received.artist)])];
+  if (!received)
+    return pickTrade(library, received, undefined, undefined, seen);
   const known = await Promise.all(
-    artists.map((artist) => getSignals(request, artist)),
+    creditedArtists(received).map((artist) => getSignals(request, artist)),
   );
   const similar = known.flatMap((signals) => signals?.similar ?? []);
-  const close = pickTrade(library, received, { similar, tags: [] });
+  const close = pickTrade(
+    library,
+    received,
+    { similar, tags: [] },
+    undefined,
+    seen,
+  );
   if (close?.reason.kind !== "random") return close;
   const names = [
     ...new Set(known.flatMap((signals) => signals?.tags ?? [])),
@@ -106,7 +171,7 @@ async function match(
       ),
     })),
   );
-  return pickTrade(library, received, { similar, tags });
+  return pickTrade(library, received, { similar, tags }, undefined, seen);
 }
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
@@ -116,17 +181,20 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
 
   const tooLong = fail(413, "That link is too long.");
-  if (Number(request.headers.get("content-length")) > 2000) return tooLong;
+  if (Number(request.headers.get("content-length")) > 4000) return tooLong;
   let body: string | null;
   try {
-    body = await readLimited(request.body, 2000, "reject");
+    body = await readLimited(request.body, 4000, "reject");
   } catch {
     return fail(400, "Send a track link.");
   }
   if (body === null) return tooLong;
   let input: unknown;
+  let seen: string[];
   try {
-    input = (JSON.parse(body) as { url?: unknown }).url;
+    const sent = JSON.parse(body) as { url?: unknown; seen?: unknown };
+    input = sent.url;
+    seen = readSeen(sent.seen);
   } catch {
     return fail(400, "Send a track link.");
   }
@@ -134,18 +202,22 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (!link) {
     return fail(
       400,
-      "I need a track link from Spotify, Apple Music, YouTube, SoundCloud or Bandcamp.",
+      "I need an album or track link from Spotify, Apple Music, YouTube, SoundCloud or Bandcamp.",
     );
   }
 
   try {
     const [received, library] = await Promise.all([
-      cached(request, `song/${encodeURIComponent(link.url)}`, 86400, () =>
+      cached(request, `received/${encodeURIComponent(link.url)}`, 86400, () =>
         lookupSong(link),
       ),
       getLibrary(request),
     ]);
-    const trade = await match(request, library, received);
+    const [trade, plays, bars] = await Promise.all([
+      match(request, library, received, seen),
+      getPlays(request, received),
+      getBars(request),
+    ]);
     if (!trade) return fail(502, "I couldn't find a song to trade right now.");
     const listing = await cached(
       request,
@@ -153,6 +225,18 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       86400,
       () => findListing(trade.track),
     );
+    const direct =
+      link.host === "youtube"
+        ? (
+            await cached(
+              request,
+              `youtube/${encodeURIComponent(normalize(trade.track.artist) + "/" + normalize(trade.track.title))}`,
+              86400,
+              async () => ({ url: await findYoutube(trade.track) }),
+            )
+          ).url
+        : null;
+    const heard = howHeard(plays, bars);
 
     await env.TRADES.prepare(
       "INSERT INTO trades (url, host, artist, title, gave_artist, gave_title, reason) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -164,11 +248,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         received?.title ?? null,
         trade.track.artist,
         trade.track.title,
-        "tag" in trade.reason
+        trade.reason.kind === "tag"
           ? `tag:${trade.reason.tag}`
-          : "artist" in trade.reason
-            ? `${trade.reason.kind}:${trade.reason.artist}`
-            : trade.reason.kind,
+          : trade.reason.kind === "similar"
+            ? `similar:${trade.reason.artist}`
+            : "random",
       )
       .run();
 
@@ -178,10 +262,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         track: {
           artist: trade.track.artist,
           title: trade.track.title,
-          url: listing.url,
+          url: direct ?? serviceLink(link.host, trade.track) ?? listing.url,
           artwork: listing.artwork,
         },
-        reason: trade.reason,
+        heard,
+        favourite: heard === "favourite" ? plays.favourite : null,
       },
       { headers: { "Cache-Control": "no-store" } },
     );

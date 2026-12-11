@@ -1,19 +1,25 @@
 import { describe, expect, test } from "bun:test";
 
+import { youtubeMatch } from "./trade-lookup";
 import {
+  albumFromSpotify,
   decodeEntities,
   describeTrade,
+  howHeard,
   leadArtist,
   metaContent,
   parseTrackLink,
   pickTrade,
   readLimited,
+  readSeen,
   sameSong,
+  serviceLink,
   songFromApple,
   songFromBandcamp,
   songFromSoundcloud,
   songFromSpotify,
   songFromYoutube,
+  songKey,
   usefulTags,
 } from "./trade";
 
@@ -25,6 +31,7 @@ describe("parseTrackLink", () => {
       ),
     ).toEqual({
       host: "spotify",
+      kind: "track",
       url: "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
       id: "4cOdK2wGLETKBW3PvgPWqT",
     });
@@ -34,6 +41,7 @@ describe("parseTrackLink", () => {
       ),
     ).toEqual({
       host: "apple",
+      kind: "track",
       url: "https://music.apple.com/us/album/alison/292885238?i=292885253",
       id: "292885253",
     });
@@ -51,6 +59,7 @@ describe("parseTrackLink", () => {
       parseTrackLink("https://slowdive.bandcamp.com/track/kisses"),
     ).toEqual({
       host: "bandcamp",
+      kind: "track",
       url: "https://slowdive.bandcamp.com/track/kisses",
     });
   });
@@ -60,10 +69,10 @@ describe("parseTrackLink", () => {
       "",
       "hello",
       "https://example.com/track/1",
-      "https://open.spotify.com/album/4cOdK2wGLETKBW3PvgPWqT",
+      "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
       "https://open.spotify.com.evil.com/track/4cOdK2wGLETKBW3PvgPWqT",
       "https://user@open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
-      "https://music.apple.com/us/album/souvlaki/292885238",
+      "https://music.apple.com/us/playlist/chill/pl.292885238",
       "https://www.youtube.com/playlist?list=abc",
       "https://soundcloud.com/forss",
       "https://evilbandcamp.com/track/kisses",
@@ -135,19 +144,16 @@ describe("pickTrade", () => {
   ];
   const none = { similar: [], tags: [] };
 
-  test("never hands back the song it was given", () => {
+  test("never hands back the artist it was given", () => {
     for (const roll of [0, 0.4, 0.99]) {
       expect(
         pickTrade(
           library,
           { artist: "slowdive", title: "ALISON" },
-          none,
+          { similar: ["Slowdive"], tags: [] },
           () => roll,
-        ),
-      ).toEqual({
-        track: library[1],
-        reason: { kind: "artist", artist: "Slowdive" },
-      });
+        )?.track.artist,
+      ).not.toBe("Slowdive");
     }
   });
 
@@ -198,15 +204,15 @@ describe("pickTrade", () => {
     expect(leadArtist("Slowdive")).toBe("Slowdive");
   });
 
-  test("matches the lead artist of a shared credit before anything else", () => {
+  test("leaves out the lead artist of a shared credit", () => {
     expect(
       pickTrade(
         library,
         { artist: "Jane Remover, Dazegxd", title: "Magic I Want U" },
-        { similar: ["Slowdive"], tags: [] },
+        { similar: ["Jane Remover", "Slowdive"], tags: [] },
         () => 0,
       )?.reason,
-    ).toEqual({ kind: "artist", artist: "Jane Remover" });
+    ).toEqual({ kind: "similar", artist: "Slowdive" });
     expect(
       pickTrade(
         [library[0]],
@@ -265,31 +271,146 @@ describe("pickTrade", () => {
     ).toEqual(["shoegaze", "dream pop", "ethereal"]);
   });
 
+  test("grades how well a song is known", () => {
+    const bars = { loveTrack: 60, loveArtist: 600 };
+    expect(howHeard({ track: 80, artist: 900 }, bars)).toBe("loveTrack");
+    expect(howHeard({ track: 3, artist: 700 }, bars)).toBe("loveArtist");
+    expect(howHeard({ track: 40, artist: 120 }, bars)).toBe("coolArtist");
+    expect(howHeard({ track: 2, artist: 6 }, bars)).toBe("heardTrack");
+    expect(howHeard({ track: 0, artist: 6 }, bars)).toBe("heardArtist");
+    expect(howHeard({ track: 0, artist: 0 }, bars)).toBe("new");
+    expect(howHeard({ track: 0, artist: 900, favourite: "Alison" }, bars)).toBe(
+      "favourite",
+    );
+  });
+
   test("describes the trade", () => {
-    const received = { artist: "Lush", title: "Ladykillers" };
+    const received = {
+      artist: "Lush, Someone",
+      title: "Ladykillers",
+      kind: "track" as const,
+    };
+    const album = { artist: "Lush", title: "Split", kind: "album" as const };
+    const next = "You should listen to:";
+    const say = (
+      heard: Parameters<typeof describeTrade>[0]["heard"],
+      from: typeof received | typeof album | null = received,
+      favourite: string | null = null,
+    ) => describeTrade({ received: from, heard, favourite });
+    expect(say("loveTrack")).toBe(`I love Ladykillers. ${next}`);
+    expect(say("loveArtist")).toBe(`I love Lush. ${next}`);
+    expect(say("coolArtist")).toBe(`Lush is cool. ${next}`);
+    expect(say("heardTrack")).toBe(`I've heard that, good one. ${next}`);
+    expect(say("heardArtist")).toBe(
+      `I like Lush, but haven't heard this. I'll check it out. ${next}`,
+    );
+    expect(say("heardArtist", album)).toBe(
+      `I like Lush, but haven't heard this. I'll check it out. ${next}`,
+    );
+    expect(say("favourite", album, "Hypocrite")).toBe(
+      `My favorite off this album is Hypocrite. ${next}`,
+    );
+    expect(say("new")).toBe(`Nice, I'll check it out. ${next}`);
+    expect(say("new", null)).toBe(`Cool, I'll check it out. ${next}`);
+  });
+
+  test("reads album links", () => {
     expect(
-      describeTrade({ received, reason: { kind: "artist", artist: "Lush" } }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. I play Lush a lot too, so here's another of theirs.",
+      parseTrackLink("https://open.spotify.com/album/1bt6q2SruMsBtcerNVtpZB"),
+    ).toMatchObject({ host: "spotify", kind: "album" });
+    expect(
+      parseTrackLink("https://music.apple.com/us/album/souvlaki/1440833098"),
+    ).toEqual({
+      host: "apple",
+      kind: "album",
+      url: "https://music.apple.com/us/album/_/1440833098",
+      id: "1440833098",
+    });
+    expect(
+      parseTrackLink("https://slowdive.bandcamp.com/album/slowdive"),
+    ).toMatchObject({ host: "bandcamp", kind: "album" });
+    expect(
+      parseTrackLink(
+        "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+      ),
+    ).toBeNull();
+    expect(albumFromSpotify("Souvlaki - Album by Slowdive | Spotify")).toEqual({
+      artist: "Slowdive",
+      title: "Souvlaki",
+    });
+  });
+
+  test("skips songs the visitor already got while others remain", () => {
+    const seen = library.slice(1).map(songKey);
+    expect(pickTrade(library, null, none, () => 0.99, seen)?.track).toBe(
+      library[0],
     );
     expect(
-      describeTrade({
-        received,
-        reason: { kind: "similar", artist: "Slowdive" },
-      }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. Lush sits close to Slowdive, who I play a lot.",
+      pickTrade(library, null, none, () => 0, library.map(songKey))?.track,
+    ).toBe(library[0]);
+    expect(readSeen(["a", 4, "b".repeat(200)])).toEqual(["a"]);
+    expect(readSeen("nope")).toEqual([]);
+  });
+
+  test("picks the matching YouTube video", () => {
+    const row = (title: string, detail: string, videoId: string) => ({
+      musicResponsiveListItemRenderer: {
+        flexColumns: [title, detail].map((text) => ({
+          musicResponsiveListItemFlexColumnRenderer: {
+            text: { runs: [{ text }] },
+          },
+        })),
+        playlistItemData: { videoId },
+      },
+    });
+    const data = {
+      contents: {
+        tabbedSearchResultsRenderer: {
+          tabs: [
+            {
+              tabRenderer: {
+                content: {
+                  sectionListRenderer: {
+                    contents: [
+                      {
+                        musicShelfRenderer: {
+                          contents: [
+                            row(
+                              "Alison",
+                              "Someone Else • X • 3:00",
+                              "aaaaaaaaaaa",
+                            ),
+                            row(
+                              "Alison",
+                              "Slowdive • Souvlaki • 3:52",
+                              "bbbbbbbbbbb",
+                            ),
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    };
+    expect(youtubeMatch(data, { artist: "Slowdive", title: "Alison" })).toBe(
+      "https://www.youtube.com/watch?v=bbbbbbbbbbb",
     );
-    expect(
-      describeTrade({ received, reason: { kind: "tag", tag: "shoegaze" } }),
-    ).toBe(
-      "Thanks for Ladykillers by Lush. That's shoegaze, so here's some shoegaze I love.",
+    expect(youtubeMatch(data, { artist: "Lush", title: "Alison" })).toBeNull();
+  });
+
+  test("links back on the service the visitor used", () => {
+    const song = { artist: "Björk", title: "Army of Me" };
+    expect(serviceLink("spotify", song)).toBe(
+      "https://open.spotify.com/search/Bj%C3%B6rk%20Army%20of%20Me",
     );
-    expect(describeTrade({ received, reason: { kind: "random" } })).toBe(
-      "Thanks for Ladykillers by Lush. Here's one I've had on repeat.",
-    );
-    expect(describeTrade({ received: null, reason: { kind: "random" } })).toBe(
-      "Thanks, I'll give it a listen. Here's one I've had on repeat.",
-    );
+    expect(serviceLink("apple", song)).toContain("music.apple.com/us/search");
+    expect(serviceLink("youtube", song)).toContain("youtube.com/results");
+    expect(serviceLink("soundcloud", song)).toContain("soundcloud.com/search");
+    expect(serviceLink("bandcamp", song)).toBeNull();
   });
 });
