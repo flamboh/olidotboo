@@ -846,9 +846,9 @@ const dropdowns = [
     padding-top: 2px;
     border: 1px solid var(--border);
     border-top: 0;
-    border-bottom: 2px solid var(--fg-tertiary);
+    border-bottom-width: 2px;
     border-radius: 0 0 4px 4px;
-    transform: translateY(calc(-100% + 2px));
+    transform: translateY(-100%);
     transition:
       transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
       background-color var(--theme-fade) ease,
@@ -861,22 +861,12 @@ const dropdowns = [
     inset: 0 0 auto;
     height: 2px;
     background: var(--border);
-    opacity: 0;
-    transition:
-      opacity 0.04s linear 0.3s,
-      background-color var(--theme-fade) ease;
+    transition: background-color var(--theme-fade) ease;
   }
 
   .dropdown[data-open="true"] .dropdown-menu-viewport {
     pointer-events: auto;
     clip-path: inset(0);
-  }
-
-  .dropdown[data-open="true"] .dropdown-menu-viewport::after {
-    opacity: 1;
-    transition:
-      opacity 0.04s linear 0.03s,
-      background-color var(--theme-fade) ease;
   }
 
   .dropdown[data-open="true"] .dropdown-menu {
