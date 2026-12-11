@@ -92,6 +92,13 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
             Dark
           </button>
         </div>
+        <p class="tagline">
+          {
+            site.tagline.map((part, index) => (
+              <span data-edit={devOnly(`tagline.${index}`)}>{part}</span>
+            ))
+          }
+        </p>
       </header>
 
       <section class="intro" aria-label="About">
@@ -352,7 +359,18 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+      }
+
+      .tagline {
+        display: flex;
+        justify-content: space-between;
         gap: 1rem;
+        flex-basis: 100%;
+        font-size: var(--text-small);
+        color: var(--fg-secondary);
+        transition: color var(--theme-fade) ease;
       }
 
       h1 {
