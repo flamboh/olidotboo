@@ -1,0 +1,92 @@
+{
+  "name": "Oliver Boorstein",
+  "pronouns": "he/they",
+  "intro": [
+    "Hii I'm Oliver!",
+    "I'm currently working on design and agent experiences at {crescent}. I've also been contributing to {t3Code} and building websites in the music world like {juno} {pleaseGodForbid} and {tagium}.",
+    "You can reach me by {email}, or find me on {socials}."
+  ],
+  "emailLabel": "email",
+  "labels": {
+    "experience": "What I do",
+    "made": "Things I made",
+    "activity": "Streaks"
+  },
+  "mentions": {
+    "crescent": "Crescent",
+    "t3Code": "T3 Code",
+    "juno": "Juno's",
+    "pleaseGodForbid": "please god forbid",
+    "albumListeningClub": "Album Listening Club",
+    "tagium": "tagium"
+  },
+  "socials": {
+    "twitter": "Twitter",
+    "github": "GitHub",
+    "instagram": "Instagram",
+    "linkedin": "LinkedIn"
+  },
+  "experience": {
+    "crescent": {
+      "roles": [
+        {
+          "title": "Member of Technical Staff",
+          "period": "Now"
+        }
+      ]
+    },
+    "t3Code": {
+      "roles": [
+        {
+          "title": "Contributor",
+          "period": "Now"
+        }
+      ]
+    },
+    "quackhacks": {
+      "title": "QuackHacks",
+      "roles": [
+        {
+          "title": "Director of Finance",
+          "period": "Now"
+        },
+        {
+          "title": "Software Engineer",
+          "period": "Earlier"
+        }
+      ]
+    },
+    "onrg": {
+      "title": "Oregon Networking Research Group",
+      "roles": [
+        {
+          "title": "Undergraduate Researcher",
+          "period": "Now"
+        }
+      ]
+    }
+  },
+  "works": {
+    "pleaseGodForbid": {
+      "description": "Interactive puzzle concoction, designed and built just for Juno's album rollout."
+    },
+    "tagium": {
+      "description": "Save tracks you love and update metadata all in the browser."
+    },
+    "albumListeningClub": {
+      "description": "Homepage for Album Listening Club with a 3D vinyl matching the weekly album."
+    },
+    "theStoning": {
+      "title": "The Stoning",
+      "description": "Bold Constructivist-inspired hero section showing off students' articles at The Stoning."
+    },
+    "quackhacks": {
+      "title": "QuackHacks",
+      "description": "Landing page for QuackHacks with a cute physics duck on the water."
+    },
+    "t3CodeOg": {
+      "title": "T3 Code Embed Image",
+      "description": "A custom Open Graph image contributed to T3 Code."
+    }
+  }
+}

@@ -1,7 +1,9 @@
 ---
 import { getImage } from "astro:assets";
 import DesignGallery, { type GalleryWork } from "@/components/DesignGallery";
+import site from "@/content/site.json";
 import { works as madeWorks } from "@/data";
+import { devOnly } from "@/lib/dev-only";
 
 const works: GalleryWork[] = await Promise.all(
   madeWorks.map(async (work) => {
@@ -26,6 +28,12 @@ const works: GalleryWork[] = await Promise.all(
       href: work.href,
       description: work.description,
       descriptionLink: work.descriptionLink,
+      editPaths: import.meta.env.DEV
+        ? {
+            title: work.titlePath,
+            description: `works.${work.key}.description`,
+          }
+        : undefined,
       video: work.video,
       image: {
         src: image.src,
@@ -40,7 +48,9 @@ const works: GalleryWork[] = await Promise.all(
 ---
 
 <section class="made" aria-labelledby="made-label">
-  <h2 class="label" id="made-label">Things I made</h2>
+  <h2 class="label" id="made-label" data-edit={devOnly("labels.made")}>
+    {site.labels.made}
+  </h2>
   <DesignGallery client:visible={{ rootMargin: "400px" }} works={works} />
 </section>
 

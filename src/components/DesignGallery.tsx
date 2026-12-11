@@ -19,6 +19,7 @@ export interface GalleryWork {
   href: string;
   description: string;
   descriptionLink?: { text: string; href: string };
+  editPaths?: { title: string; description: string };
   video?: { webm: string; mp4: string };
   image: {
     src: string;
@@ -102,10 +103,14 @@ function Caption({ work }: { work: GalleryWork }): ReactNode {
         href={work.href}
         target="_blank"
         rel="noopener noreferrer"
+        data-edit={work.editPaths?.title}
       >
         {work.title}
       </a>
-      <span className="design-lightbox-description">
+      <span
+        className="design-lightbox-description"
+        data-edit={work.editPaths?.description}
+      >
         <Description work={work} />
       </span>
     </>
@@ -526,7 +531,12 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         alt=""
                         draggable={false}
                       />
-                      <span className="design-tile-title">{work.title}</span>
+                      <span
+                        className="design-tile-title"
+                        data-edit={work.editPaths?.title}
+                      >
+                        {work.title}
+                      </span>
                     </span>
                   </>
                 )}

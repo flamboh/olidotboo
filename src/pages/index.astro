@@ -3,10 +3,13 @@ import { Font } from "astro:assets";
 import Design from "@/components/Design.astro";
 import EntryIcon from "@/components/EntryIcon.astro";
 import GithubGraph from "@/components/GithubGraph.astro";
+import IntroToken from "@/components/IntroToken.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
-import Mention from "@/components/Mention.astro";
 import TopArtists from "@/components/TopArtists.astro";
-import { email, experience, MailIcon, mentions, socials } from "@/data";
+import site from "@/content/site.json";
+import { email, experience, introTokens, socials } from "@/data";
+import { devOnly } from "@/lib/dev-only";
+import { parseTokens } from "@/lib/tokens";
 import {
   bodyFontCss,
   bodyFontVariables,
@@ -49,8 +52,27 @@ const layoutChoices = Object.fromEntries(
   ]),
 );
 
+function introSegments(line: string) {
+  const segments = parseTokens(line, introTokens);
+  return segments.map((segment, index) => {
+    const previous = segments[index - 1];
+    const next = segments[index + 1];
+    const joins = (token: typeof segment | undefined) =>
+      !import.meta.env.DEV &&
+      token?.type === "token" &&
+      token.name !== "socials";
+    const punctuation = (text: typeof segment | undefined) =>
+      (text?.type === "text" && text.value.match(/^[.,;:!?]+/)?.[0]) || "";
+    if (segment.type === "text") {
+      const lead = joins(previous) ? punctuation(segment) : "";
+      return { type: "text" as const, value: segment.value.slice(lead.length) };
+    }
+    return { ...segment, trail: joins(segment) ? punctuation(next) : "" };
+  });
+}
+
 const siteUrl = "https://oli.boo/";
-const title = "Oliver Boorstein";
+const title = site.name;
 const description =
   "Oliver is a software engineer studying CS at the University of Oregon. Networking and music tech researcher, T3 Code contributor, and creator of Tagium.";
 const ogImage = new URL("/og.png", siteUrl).href;
@@ -147,7 +169,10 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
     <main>
       <header class="masthead">
         <h1>
-          Oliver Boorstein <span class="pronouns">he/they</span>
+          <span data-edit={devOnly("name")}>{site.name}</span>
+          <span class="pronouns" data-edit={devOnly("pronouns")}
+            >{site.pronouns}</span
+          >
         </h1>
         <div class="masthead-controls" data-nosnippet>
           <button type="button" data-theme-toggle aria-label="Switch theme">
@@ -184,78 +209,52 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       </header>
 
       <section class="intro" aria-label="About">
-        <p>Hii I'm Oliver!</p>
-        <p>
-          I'm currently working on design and agent experiences at
-          <span class="nowrap"><Mention {...mentions.crescent} />.</span> I've also
-          been contributing to
-          <Mention {...mentions.t3Code} /> and building websites in the music world
-          like
-          <a href={mentions.juno.href} target="_blank" rel="noopener noreferrer"
-            >{mentions.juno.name}</a
-          >
-          <Mention {...mentions.pleaseGodForbid} /> and
-          <span class="nowrap"><Mention {...mentions.tagium} />.</span>
-        </p>
-        <p>
-          You can reach me by
-          <span class="nowrap"
-            ><button
-              class="mention copy-email"
-              type="button"
-              title={email}
-              data-copy-email
-              data-email={email}
-            >
-              {
-                [
-                  <span class="copy-status" role="status" data-copy-status />,
-                  <MailIcon class="social-icon" aria-hidden="true" />,
-                  "email",
-                ]
-              }
-            </button>,</span
-          > or find me on
-          {
-            socials.map((social, index) => [
-              index === socials.length - 1 ? "and " : "",
-              <span class="nowrap">
-                {[
-                  <a
-                    class="mention"
-                    href={social.href}
-                    target="_blank"
-                    rel="me noopener noreferrer"
-                  >
-                    {[
-                      <social.Icon
-                        class="social-icon"
-                        width={16}
-                        height={16}
-                        fill={social.color}
-                        aria-hidden="true"
-                      />,
-                      social.label,
-                    ]}
-                  </a>,
-                  index < socials.length - 1 ? "," : ".",
-                ]}
-              </span>,
-              index < socials.length - 1 ? " " : "",
-            ])
-          }
-        </p>
+        {
+          site.intro.map((line, index) => (
+            <p data-edit={devOnly(`intro.${index}`)}>
+              {introSegments(line).map((segment) =>
+                segment.type === "text" ? (
+                  segment.value
+                ) : segment.trail ? (
+                  <span class="nowrap">
+                    {[<IntroToken name={segment.name} />, segment.trail]}
+                  </span>
+                ) : (
+                  <IntroToken name={segment.name} />
+                ),
+              )}
+            </p>
+          ))
+        }
+        {
+          import.meta.env.DEV && (
+            <template data-intro-tokens>
+              {introTokens.map((name) => (
+                <IntroToken {name} />
+              ))}
+            </template>
+          )
+        }
       </section>
 
       <section class="entries" aria-labelledby="experience-label">
-        <h2 class="label" id="experience-label">What I do</h2>
+        <h2
+          class="label"
+          id="experience-label"
+          data-edit={devOnly("labels.experience")}
+        >
+          {site.labels.experience}
+        </h2>
         <div class="rows">
           {
             experience.map((entry) => (
               <article class="entry">
                 <h3 class="entry-heading">
                   <EntryIcon icon={entry.icon} name={entry.title} />
-                  <span class="entry-title">
+                  <span
+                    class="entry-title"
+                    data-edit={devOnly(entry.titlePath)}
+                  >
                     {entry.href ? (
                       <a
                         href={entry.href}
@@ -270,10 +269,24 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
                   </span>
                 </h3>
                 <ol class="roles">
-                  {entry.roles.map((role) => (
+                  {entry.roles.map((role, index) => (
                     <li>
-                      <span class="role">{role.title}</span>
-                      <span class="period">{role.period}</span>
+                      <span
+                        class="role"
+                        data-edit={devOnly(
+                          `experience.${entry.key}.roles.${index}.title`,
+                        )}
+                      >
+                        {role.title}
+                      </span>
+                      <span
+                        class="period"
+                        data-edit={devOnly(
+                          `experience.${entry.key}.roles.${index}.period`,
+                        )}
+                      >
+                        {role.period}
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -286,7 +299,13 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       <Design />
 
       <section aria-labelledby="activity-label">
-        <h2 class="label" id="activity-label">Streaks</h2>
+        <h2
+          class="label"
+          id="activity-label"
+          data-edit={devOnly("labels.activity")}
+        >
+          {site.labels.activity}
+        </h2>
         <GithubGraph />
         <LastfmHeatmap />
         <TopArtists />
@@ -368,22 +387,28 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         });
       });
 
-      const copyButton =
-        document.querySelector<HTMLButtonElement>("[data-copy-email]");
-      const copyStatus =
-        copyButton?.querySelector<HTMLElement>("[data-copy-status]");
-      copyButton?.addEventListener("click", async () => {
-        if (!copyStatus) return;
-        const address = copyButton.dataset.email ?? "";
-        try {
-          await navigator.clipboard.writeText(address);
-          copyStatus.textContent = `Copied ${address}`;
-        } catch {
-          copyStatus.textContent = address;
-        }
-        copyButton.dataset.copied = "true";
-        setTimeout(() => delete copyButton.dataset.copied, 1600);
-      });
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-copy-email]")
+        .forEach((copyButton) => {
+          const copyStatus =
+            copyButton.querySelector<HTMLElement>("[data-copy-status]");
+          copyButton.addEventListener("click", async () => {
+            if (!copyStatus) return;
+            const address = copyButton.dataset.email ?? "";
+            try {
+              await navigator.clipboard.writeText(address);
+              copyStatus.textContent = `Copied ${address}`;
+            } catch {
+              copyStatus.textContent = address;
+            }
+            copyButton.dataset.copied = "true";
+            setTimeout(() => delete copyButton.dataset.copied, 1600);
+          });
+        });
+
+      if (import.meta.env.DEV) {
+        import("@/editor/editor").then((editor) => editor.startEditor());
+      }
     </script>
 
     <style is:global>

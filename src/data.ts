@@ -25,6 +25,7 @@ import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";
 import twitterIcon from "@/assets/icons/twitter.svg";
+import site from "@/content/site.json";
 
 export const email = "hi@oli.boo";
 
@@ -32,25 +33,29 @@ export const MailIcon = mailIcon;
 
 export const socials = [
   {
-    label: "Twitter",
+    key: "twitter",
+    label: site.socials.twitter,
     href: "https://x.com/flambohh",
     Icon: twitterIcon,
     color: "#1d9bf0",
   },
   {
-    label: "GitHub",
+    key: "github",
+    label: site.socials.github,
     href: "https://github.com/flamboh",
     Icon: githubIcon,
     color: "currentColor",
   },
   {
-    label: "Instagram",
+    key: "instagram",
+    label: site.socials.instagram,
     href: "https://instagram.com/flamb0h",
     Icon: instagramIcon,
     color: "#e4405f",
   },
   {
-    label: "LinkedIn",
+    key: "linkedin",
+    label: site.socials.linkedin,
     href: "https://linkedin.com/in/oliboo",
     Icon: linkedinIcon,
     color: "#0a66c2",
@@ -65,32 +70,37 @@ export interface Mention {
 
 export const mentions = {
   crescent: {
-    name: "Crescent",
+    name: site.mentions.crescent,
     href: "https://crescent.app",
     icon: crescentIcon,
   },
   t3Code: {
-    name: "T3 Code",
+    name: site.mentions.t3Code,
     href: "https://github.com/pingdotgg/t3code",
     icon: t3CodeIcon,
   },
-  juno: { name: "Juno's", href: "https://www.instagram.com/chiefjuno/" },
+  juno: {
+    name: site.mentions.juno,
+    href: "https://www.instagram.com/chiefjuno/",
+  },
   pleaseGodForbid: {
-    name: "please god forbid",
+    name: site.mentions.pleaseGodForbid,
     href: "https://pleasegodforbid.com",
     icon: pleaseGodForbidIcon,
   },
   albumListeningClub: {
-    name: "Album Listening Club",
+    name: site.mentions.albumListeningClub,
     href: "https://uoalbum.club",
     icon: albumListeningClubIcon,
   },
   tagium: {
-    name: "tagium",
+    name: site.mentions.tagium,
     href: "https://tagium.app/",
     icon: tagiumIcon,
   },
 } satisfies Record<string, Mention>;
+
+export const introTokens = [...Object.keys(mentions), "email", "socials"];
 
 export interface Role {
   title: string;
@@ -98,7 +108,9 @@ export interface Role {
 }
 
 export interface Entry {
+  key: string;
   title: string;
+  titlePath: string;
   href?: string;
   icon?: ImageMetadata;
   roles: Role[];
@@ -106,35 +118,42 @@ export interface Entry {
 
 export const experience: Entry[] = [
   {
+    key: "crescent",
     title: mentions.crescent.name,
+    titlePath: "mentions.crescent",
     href: mentions.crescent.href,
     icon: mentions.crescent.icon,
-    roles: [{ title: "Member of Technical Staff", period: "Now" }],
+    roles: site.experience.crescent.roles,
   },
   {
+    key: "t3Code",
     title: mentions.t3Code.name,
+    titlePath: "mentions.t3Code",
     href: mentions.t3Code.href,
     icon: mentions.t3Code.icon,
-    roles: [{ title: "Contributor", period: "Now" }],
+    roles: site.experience.t3Code.roles,
   },
   {
-    title: "QuackHacks",
+    key: "quackhacks",
+    title: site.experience.quackhacks.title,
+    titlePath: "experience.quackhacks.title",
     href: "https://quackhacks.org",
     icon: quackhacksIcon,
-    roles: [
-      { title: "Director of Finance", period: "Now" },
-      { title: "Software Engineer", period: "Earlier" },
-    ],
+    roles: site.experience.quackhacks.roles,
   },
   {
-    title: "Oregon Networking Research Group",
+    key: "onrg",
+    title: site.experience.onrg.title,
+    titlePath: "experience.onrg.title",
     href: "https://onrg.gitlab.io/",
-    roles: [{ title: "Undergraduate Researcher", period: "Now" }],
+    roles: site.experience.onrg.roles,
   },
 ];
 
 export interface Work {
+  key: string;
   title: string;
+  titlePath: string;
   href: string;
   icon: ImageMetadata;
   image: ImageMetadata;
@@ -145,54 +164,62 @@ export interface Work {
 
 export const works: Work[] = [
   {
+    key: "pleaseGodForbid",
     title: mentions.pleaseGodForbid.name,
+    titlePath: "mentions.pleaseGodForbid",
     href: mentions.pleaseGodForbid.href,
     icon: mentions.pleaseGodForbid.icon,
     image: pleaseGodForbid,
     video: { webm: pleaseGodForbidWebm, mp4: pleaseGodForbidMp4 },
-    description:
-      "Interactive puzzle concoction, designed and built just for Juno's album rollout.",
+    description: site.works.pleaseGodForbid.description,
     descriptionLink: { text: mentions.juno.name, href: mentions.juno.href },
   },
   {
+    key: "tagium",
     title: mentions.tagium.name,
+    titlePath: "mentions.tagium",
     href: mentions.tagium.href,
     icon: mentions.tagium.icon,
     image: tagium,
-    description: "Save tracks you love and update metadata all in the browser.",
+    description: site.works.tagium.description,
   },
   {
+    key: "albumListeningClub",
     title: mentions.albumListeningClub.name,
+    titlePath: "mentions.albumListeningClub",
     href: mentions.albumListeningClub.href,
     icon: mentions.albumListeningClub.icon,
     image: albumListeningClub,
     video: { webm: albumListeningClubWebm, mp4: albumListeningClubMp4 },
-    description:
-      "Homepage for Album Listening Club with a 3D vinyl matching the weekly album.",
+    description: site.works.albumListeningClub.description,
   },
   {
-    title: "The Stoning",
+    key: "theStoning",
+    title: site.works.theStoning.title,
+    titlePath: "works.theStoning.title",
     href: "https://thestoning.net",
     icon: theStoningIcon,
     image: theStoning,
     video: { webm: theStoningWebm, mp4: theStoningMp4 },
-    description:
-      "Bold Constructivist-inspired hero section showing off students' articles at The Stoning.",
+    description: site.works.theStoning.description,
   },
   {
-    title: "QuackHacks",
+    key: "quackhacks",
+    title: site.works.quackhacks.title,
+    titlePath: "works.quackhacks.title",
     href: "https://quackhacks.org",
     icon: quackhacksIcon,
     image: quackhacks,
     video: { webm: quackhacksWebm, mp4: quackhacksMp4 },
-    description:
-      "Landing page for QuackHacks with a cute physics duck on the water.",
+    description: site.works.quackhacks.description,
   },
   {
-    title: "T3 Code Embed Image",
+    key: "t3CodeOg",
+    title: site.works.t3CodeOg.title,
+    titlePath: "works.t3CodeOg.title",
     href: "https://t3.codes",
     icon: t3CodeIcon,
     image: t3CodeOg,
-    description: "A custom Open Graph image contributed to T3 Code.",
+    description: site.works.t3CodeOg.description,
   },
 ];
