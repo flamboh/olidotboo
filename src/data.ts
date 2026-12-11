@@ -26,6 +26,7 @@ import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";
 import twitterIcon from "@/assets/icons/twitter.svg";
+import uoregonIcon from "@/assets/icons/uoregon.svg";
 import site from "@/content/site.json";
 
 export const email = "hi@oli.boo";
@@ -110,7 +111,7 @@ export const mentions = {
     name: site.mentions.uoregon,
     blurb: site.blurbs.uoregon,
     href: "https://www.uoregon.edu",
-    icon: oregonIcon,
+    icon: uoregonIcon,
   },
 } satisfies Record<string, Mention>;
 
