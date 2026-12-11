@@ -17,6 +17,7 @@
   "dependencies": {
     "@astrojs/cloudflare": "13.7.0",
     "@astrojs/react": "^5.0.7",
+    "@floating-ui/dom": "^1.8.0",
     "@ramka/react": "^0.1.0",
     "@tailwindcss/vite": "^4.2.2",
     "@tanstack/redact": "0.3.1",

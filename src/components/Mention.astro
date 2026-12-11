@@ -1,30 +1,22 @@
 ---
-import EntryIcon from "@/components/EntryIcon.astro";
-import type { Mention } from "@/data";
 import { devOnly } from "@/lib/dev-only";
 
-type Props = Mention & { token?: string };
+interface Props {
+  name: string;
+  href?: string;
+  token: string;
+}
 
-const { name, href, icon, token } = Astro.props;
-const namePath = token && devOnly(`mentions.${token}`);
+const { name, href, token } = Astro.props;
+const Tag = href ? "a" : "span";
+const link = href
+  ? { href, target: "_blank", rel: "noopener noreferrer" }
+  : { tabindex: 0 };
 ---
 
-{
-  href ? (
-    <a
-      class="mention"
-      {href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-token={token && devOnly(token)}
-    >
-      <EntryIcon {icon} {name} />
-      <span data-edit={namePath}>{name}</span>
-    </a>
-  ) : (
-    <span class="mention" data-token={token && devOnly(token)}>
-      <EntryIcon {icon} {name} />
-      <span data-edit={namePath}>{name}</span>
-    </span>
-  )
-}
+<Tag
+  class="mention"
+  data-card={`mention-${token}`}
+  data-token={devOnly(token)}
+  {...link}><span data-edit={devOnly(`mentions.${token}`)}>{name}</span></Tag
+>

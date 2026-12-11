@@ -14,13 +14,14 @@ import theStoningMp4 from "@/assets/design/the-stoning.mp4";
 import theStoning from "@/assets/design/the-stoning.png";
 import theStoningWebm from "@/assets/design/the-stoning.webm";
 import albumListeningClubIcon from "@/assets/icons/album-listening-club.png";
-import crescentIcon from "@/assets/icons/crescent.png";
+import crescentIcon from "@/assets/icons/crescent.svg";
 import githubIcon from "@/assets/icons/github.svg";
 import instagramIcon from "@/assets/icons/instagram.svg";
 import linkedinIcon from "@/assets/icons/linkedin.svg";
 import mailIcon from "@/assets/icons/mail.svg";
 import pleaseGodForbidIcon from "@/assets/icons/please-god-forbid.png";
-import quackhacksIcon from "@/assets/icons/quackhacks.svg";
+import oregonIcon from "@/assets/icons/oregon.svg";
+import quackhacksIcon from "@/assets/icons/quackhacks.png";
 import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";
@@ -66,51 +67,60 @@ export interface Mention {
   name: string;
   href?: string;
   icon?: ImageMetadata;
+  blurb: string;
 }
 
 export const mentions = {
   crescent: {
     name: site.mentions.crescent,
+    blurb: site.blurbs.crescent,
     href: "https://crescent.app",
     icon: crescentIcon,
   },
   t3Code: {
     name: site.mentions.t3Code,
+    blurb: site.blurbs.t3Code,
     href: "https://github.com/pingdotgg/t3code",
     icon: t3CodeIcon,
   },
   juno: {
     name: site.mentions.juno,
+    blurb: site.blurbs.juno,
     href: "https://www.instagram.com/chiefjuno/",
   },
   pleaseGodForbid: {
     name: site.mentions.pleaseGodForbid,
+    blurb: site.blurbs.pleaseGodForbid,
     href: "https://pleasegodforbid.com",
     icon: pleaseGodForbidIcon,
   },
   albumListeningClub: {
     name: site.mentions.albumListeningClub,
+    blurb: site.blurbs.albumListeningClub,
     href: "https://uoalbum.club",
     icon: albumListeningClubIcon,
   },
   tagium: {
     name: site.mentions.tagium,
+    blurb: site.blurbs.tagium,
     href: "https://tagium.app/",
     icon: tagiumIcon,
   },
 } satisfies Record<string, Mention>;
 
-export const introTokens = [...Object.keys(mentions), "email", "socials"];
+export const introTokens = [...Object.keys(mentions), "email", "internet"];
 
 export interface Role {
   title: string;
   period: string;
+  description: string;
 }
 
 export interface Entry {
   key: string;
   title: string;
   titlePath: string;
+  blurb: string;
   href?: string;
   icon?: ImageMetadata;
   roles: Role[];
@@ -121,6 +131,7 @@ export const experience: Entry[] = [
     key: "crescent",
     title: mentions.crescent.name,
     titlePath: "mentions.crescent",
+    blurb: mentions.crescent.blurb,
     href: mentions.crescent.href,
     icon: mentions.crescent.icon,
     roles: site.experience.crescent.roles,
@@ -129,6 +140,7 @@ export const experience: Entry[] = [
     key: "t3Code",
     title: mentions.t3Code.name,
     titlePath: "mentions.t3Code",
+    blurb: mentions.t3Code.blurb,
     href: mentions.t3Code.href,
     icon: mentions.t3Code.icon,
     roles: site.experience.t3Code.roles,
@@ -137,6 +149,7 @@ export const experience: Entry[] = [
     key: "quackhacks",
     title: site.experience.quackhacks.title,
     titlePath: "experience.quackhacks.title",
+    blurb: site.blurbs.quackhacks,
     href: "https://quackhacks.org",
     icon: quackhacksIcon,
     roles: site.experience.quackhacks.roles,
@@ -145,7 +158,9 @@ export const experience: Entry[] = [
     key: "onrg",
     title: site.experience.onrg.title,
     titlePath: "experience.onrg.title",
+    blurb: site.blurbs.onrg,
     href: "https://onrg.gitlab.io/",
+    icon: oregonIcon,
     roles: site.experience.onrg.roles,
   },
 ];

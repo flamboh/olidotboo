@@ -13,7 +13,7 @@ const { icon, name } = Astro.props;
 
 {
   icon?.format === "svg" && (
-    <img class="entry-icon" src={icon.src} width="36" height="36" alt="" />
+    <img class="entry-icon" src={icon.src} width="96" height="96" alt="" />
   )
 }
 {
@@ -21,8 +21,8 @@ const { icon, name } = Astro.props;
     <Image
       class="entry-icon"
       src={icon}
-      width={36}
-      height={36}
+      width={96}
+      height={96}
       alt=""
       loading="eager"
     />

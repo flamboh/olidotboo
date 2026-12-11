@@ -1,0 +1,223 @@
+---
+import EntryIcon from "@/components/EntryIcon.astro";
+import site from "@/content/site.json";
+import { email, experience, mentions, socials } from "@/data";
+
+const cards = [
+  ...Object.entries(mentions).map(([key, mention]) => ({
+    id: `mention-${key}`,
+    icon: "icon" in mention ? mention.icon : undefined,
+    title: mention.name,
+    blurb: mention.blurb,
+  })),
+  ...experience.map((entry) => ({
+    id: `entry-${entry.key}`,
+    icon: entry.icon,
+    title: entry.title,
+    blurb: entry.blurb,
+  })),
+  ...experience.flatMap((entry) =>
+    entry.roles.map((role, index) => ({
+      id: `role-${entry.key}-${index}`,
+      icon: undefined,
+      title: role.title,
+      blurb: role.description,
+    })),
+  ),
+];
+---
+
+<div class="hover-cards">
+  {
+    cards.map((card) => (
+      <div class="hover-card" id={`card-${card.id}`} role="tooltip" hidden>
+        {card.icon && <EntryIcon icon={card.icon} name={card.title} />}
+        <p class="hover-card-blurb">{card.blurb}</p>
+      </div>
+    ))
+  }
+  <div class="hover-card" id="card-email" role="tooltip" hidden>
+    <p class="hover-card-swap" role="status" data-copy-status>
+      <span data-copy-idle>{site.blurbs.email}</span>
+      <span data-copy-done aria-hidden="true">
+        {site.blurbs.emailCopied}
+        {email}
+      </span>
+    </p>
+  </div>
+  <div
+    class="hover-card hover-card--list"
+    id="card-internet"
+    role="group"
+    aria-label={site.blurbs.internet}
+    hidden
+  >
+    <ul>
+      {
+        socials.map((social) => (
+          <li>
+            <a href={social.href} target="_blank" rel="me noopener noreferrer">
+              <social.Icon
+                class="social-icon"
+                width={16}
+                height={16}
+                fill={social.color}
+                aria-hidden="true"
+              />
+              <span>{social.label}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</div>
+
+<script>
+  import "@/lib/hover-cards";
+</script>
+
+<style is:global>
+  .hover-card {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 1.5rem));
+    padding: 0.625rem 0.75rem;
+    color: var(--fg);
+    font-size: var(--text-small);
+    line-height: 1.125rem;
+    background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.08),
+      0 8px 24px rgb(0 0 0 / 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px) scale(0.96);
+    transform-origin: bottom center;
+    transition:
+      opacity 0.16s ease,
+      transform 0.22s cubic-bezier(0.22, 0.8, 0.25, 1),
+      background-color var(--theme-fade) ease,
+      border-color var(--theme-fade) ease;
+  }
+
+  .hover-card[hidden] {
+    display: none;
+  }
+
+  .hover-card[data-side="bottom"] {
+    transform: translateY(-6px) scale(0.96);
+    transform-origin: top center;
+  }
+
+  .hover-card[data-open] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .hover-card .entry-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 8px;
+  }
+
+  .hover-card-blurb {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--fg-secondary);
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .hover-card-swap {
+    display: grid;
+    overflow: hidden;
+    color: var(--fg-secondary);
+    white-space: nowrap;
+    transition: width 0.26s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+
+  .hover-card-swap > span {
+    grid-area: 1 / 1;
+    justify-self: start;
+    transition:
+      opacity 0.18s ease,
+      transform 0.26s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+
+  .hover-card-swap > [data-copy-done],
+  .hover-card-swap[data-copied] > [data-copy-idle] {
+    opacity: 0;
+  }
+
+  .hover-card-swap > [data-copy-done] {
+    transform: translateY(0.5rem);
+  }
+
+  .hover-card-swap[data-copied] > [data-copy-idle] {
+    transform: translateY(-0.5rem);
+  }
+
+  .hover-card-swap[data-copied] > [data-copy-done] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .hover-card--list {
+    padding: 0.375rem;
+  }
+
+  .hover-card--list ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hover-card--list a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3125rem 0.375rem;
+    font-size: 0.9375rem;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background-color 0.12s ease;
+  }
+
+  .hover-card--list a:hover {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+
+  .hover-card--list .social-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hover-card {
+      transform: none;
+      transition: opacity 0.12s ease;
+    }
+
+    .hover-card-swap,
+    .hover-card-swap > span {
+      transform: none !important;
+      transition: opacity 0.12s ease;
+    }
+  }
+</style>

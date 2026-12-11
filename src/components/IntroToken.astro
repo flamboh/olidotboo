@@ -1,7 +1,7 @@
 ---
 import Mention from "@/components/Mention.astro";
 import site from "@/content/site.json";
-import { email, MailIcon, mentions, socials } from "@/data";
+import { email, mentions } from "@/data";
 import { devOnly } from "@/lib/dev-only";
 
 interface Props {
@@ -12,65 +12,32 @@ const { name } = Astro.props;
 const mention = Object.entries(mentions).find(([key]) => key === name)?.[1];
 ---
 
+{mention && <Mention name={mention.name} href={mention.href} token={name} />}
 {
-  mention ? (
-    "icon" in mention ? (
-      <Mention {...mention} token={name} />
-    ) : (
-      <a
-        href={mention.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-token={devOnly(name)}
-      >
-        <span data-edit={devOnly(`mentions.${name}`)}>{mention.name}</span>
-      </a>
-    )
-  ) : name === "email" ? (
+  name === "email" && (
     <button
       class="mention copy-email"
       type="button"
-      title={email}
       data-copy-email
       data-email={email}
+      data-card="email"
       data-token={devOnly(name)}
     >
-      {[
-        <MailIcon class="social-icon" aria-hidden="true" />,
-        <span data-edit={devOnly("emailLabel")}>{site.emailLabel}</span>,
-        <span class="copy-status" role="status" data-copy-status />,
-      ]}
+      <span data-edit={devOnly("emailLabel")}>{site.emailLabel}</span>
     </button>
-  ) : name === "socials" ? (
-    <span data-token={devOnly(name)}>
-      {socials.map((social, index) => [
-        index === socials.length - 1 ? "and " : "",
-        <span class="nowrap">
-          {[
-            <a
-              class="mention"
-              href={social.href}
-              target="_blank"
-              rel="me noopener noreferrer"
-            >
-              {[
-                <social.Icon
-                  class="social-icon"
-                  width={16}
-                  height={16}
-                  fill={social.color}
-                  aria-hidden="true"
-                />,
-                <span data-edit={devOnly(`socials.${social.key}`)}>
-                  {social.label}
-                </span>,
-              ]}
-            </a>,
-            index < socials.length - 1 ? "," : "",
-          ]}
-        </span>,
-        index < socials.length - 1 ? " " : "",
-      ])}
-    </span>
-  ) : null
+  )
+}
+{
+  name === "internet" && (
+    <button
+      class="mention"
+      type="button"
+      aria-expanded="false"
+      aria-controls="card-internet"
+      data-card="internet"
+      data-token={devOnly(name)}
+    >
+      <span data-edit={devOnly("internetLabel")}>{site.internetLabel}</span>
+    </button>
+  )
 }
