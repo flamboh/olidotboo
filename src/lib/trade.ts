@@ -1,0 +1,211 @@
+export type Host = "spotify" | "apple" | "youtube" | "soundcloud" | "bandcamp";
+
+export interface TrackLink {
+  host: Host;
+  url: string;
+  id?: string;
+}
+
+export interface Song {
+  artist: string;
+  title: string;
+}
+
+export interface LibraryTrack extends Song {
+  url: string;
+  playcount: number;
+}
+
+const youtubeHosts = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+]);
+
+export function parseTrackLink(input: string): TrackLink | null {
+  const text = input.trim();
+  if (text.length === 0 || text.length > 300) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || url.port) return null;
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname;
+
+  if (host === "open.spotify.com") {
+    const id = /^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{10,30})\/?$/.exec(
+      path,
+    )?.[1];
+    return id
+      ? { host: "spotify", url: `https://open.spotify.com/track/${id}`, id }
+      : null;
+  }
+
+  if (host === "music.apple.com") {
+    const id =
+      url.searchParams.get("i") ??
+      /^\/[a-z]{2}\/song\/.*?(\d+)$/.exec(path)?.[1];
+    if (!id || !/^\d{1,20}$/.test(id)) return null;
+    return { host: "apple", url: `https://music.apple.com${path}?i=${id}`, id };
+  }
+
+  if (youtubeHosts.has(host) || host === "youtu.be") {
+    const id =
+      host === "youtu.be"
+        ? path.slice(1)
+        : path === "/watch"
+          ? url.searchParams.get("v")
+          : null;
+    if (!id || !/^[\w-]{11}$/.test(id)) return null;
+    return {
+      host: "youtube",
+      url: `https://www.youtube.com/watch?v=${id}`,
+      id,
+    };
+  }
+
+  if (host === "soundcloud.com" || host === "m.soundcloud.com") {
+    const match = /^\/([\w-]+)\/([\w-]+)\/?$/.exec(path);
+    if (!match || match[2] === "sets") return null;
+    return {
+      host: "soundcloud",
+      url: `https://soundcloud.com/${match[1]}/${match[2]}`,
+    };
+  }
+
+  if (/^[a-z0-9-]+\.bandcamp\.com$/.test(host)) {
+    const slug = /^\/track\/([\w-]+)\/?$/.exec(path)?.[1];
+    return slug
+      ? { host: "bandcamp", url: `https://${host}/track/${slug}` }
+      : null;
+  }
+
+  return null;
+}
+
+const entities: Record<string, string> = {
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+  nbsp: " ",
+};
+
+export function decodeEntities(text: string) {
+  return text.replace(
+    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
+    (match, code: string) => {
+      if (code[0] !== "#") return entities[code.toLowerCase()] ?? match;
+      const point =
+        code[1].toLowerCase() === "x"
+          ? Number.parseInt(code.slice(2), 16)
+          : Number.parseInt(code.slice(1), 10);
+      return point > 0 && point <= 0x10ffff
+        ? String.fromCodePoint(point)
+        : match;
+    },
+  );
+}
+
+export function metaContent(html: string, property: string) {
+  const tag = new RegExp(
+    `<meta[^>]+property=["']${property}["'][^>]*>`,
+    "i",
+  ).exec(html)?.[0];
+  const content = tag && /content=(["'])(.*?)\1/i.exec(tag)?.[2];
+  return content ? decodeEntities(content).trim() : null;
+}
+
+function song(artist: string | undefined, title: string | undefined) {
+  const cleanArtist = artist?.trim().slice(0, 200);
+  const cleanTitle = title?.trim().slice(0, 200);
+  return cleanArtist && cleanTitle
+    ? ({ artist: cleanArtist, title: cleanTitle } satisfies Song)
+    : null;
+}
+
+export function songFromSpotify(title: string, description: string) {
+  return song(description.split(" · ")[0], title);
+}
+
+export function songFromApple(title: string) {
+  const clean = title.replace(/ on Apple\u00a0?\s?Music$/, "");
+  const index = clean.lastIndexOf(" by ");
+  return index > 0 ? song(clean.slice(index + 4), clean.slice(0, index)) : null;
+}
+
+const videoNoise =
+  /\s*[([][^)\]]*(official|video|audio|lyric|remaster|visuali[sz]er|\bhd\b|\b4k\b|\bmv\b)[^)\]]*[)\]]/gi;
+
+export function songFromYoutube(title: string, author: string) {
+  const clean = title.replace(videoNoise, "").trim();
+  const channel = author.replace(/\s+-\s+Topic$/i, "").replace(/VEVO$/i, "");
+  const split = /^(.+?)\s+[-–—]\s+(.+)$/.exec(clean);
+  return split ? song(split[1], split[2]) : song(channel, clean);
+}
+
+export function songFromSoundcloud(title: string, author: string) {
+  const index = title.lastIndexOf(" by ");
+  return index > 0
+    ? song(title.slice(index + 4), title.slice(0, index))
+    : song(author, title);
+}
+
+export function songFromBandcamp(title: string) {
+  const index = title.lastIndexOf(", by ");
+  return index > 0 ? song(title.slice(index + 5), title.slice(0, index)) : null;
+}
+
+export function normalize(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+export function pickRandom<T>(items: T[], random: () => number) {
+  return items[Math.min(items.length - 1, Math.floor(random() * items.length))];
+}
+
+export type Reason = { kind: "random" };
+
+export interface Trade {
+  track: LibraryTrack;
+  reason: Reason;
+}
+
+export function pickTrade(
+  library: LibraryTrack[],
+  received: Song | null,
+  random: () => number = Math.random,
+): Trade | null {
+  const theirs = received
+    ? normalize(received.artist) + normalize(received.title)
+    : null;
+  const pool = library.filter(
+    (track) => normalize(track.artist) + normalize(track.title) !== theirs,
+  );
+  if (pool.length === 0) return null;
+  return { track: pickRandom(pool, random), reason: { kind: "random" } };
+}
+
+export interface TradeResponse {
+  received: Song | null;
+  track: Song & { url: string; artwork: string | null };
+  reason: Reason;
+}
+
+export function describeTrade(
+  trade: Pick<TradeResponse, "received" | "reason">,
+) {
+  const thanks = trade.received
+    ? `Thanks for ${trade.received.title} by ${trade.received.artist}.`
+    : "Thanks, I'll give it a listen.";
+  return `${thanks} Here's one I've had on repeat.`;
+}

@@ -1,0 +1,206 @@
+---
+import site from "@/content/site.json";
+import { devOnly } from "@/lib/dev-only";
+---
+
+<section class="trade" aria-labelledby="trade-label" data-trade>
+  <h2 class="label" id="trade-label" data-edit={devOnly("labels.trade")}>
+    {site.labels.trade}
+  </h2>
+  <p class="trade-lead" data-edit={devOnly("tradeLead")}>{site.tradeLead}</p>
+  <form class="trade-form" novalidate data-trade-form>
+    <input
+      type="url"
+      name="url"
+      inputmode="url"
+      autocomplete="off"
+      spellcheck="false"
+      maxlength="300"
+      placeholder="Paste a song link"
+      aria-label="Track link"
+      data-trade-input
+    />
+    <button type="submit" data-trade-submit>Trade</button>
+  </form>
+  <p class="trade-status" role="status" data-trade-status></p>
+  <div class="trade-result" hidden data-trade-result>
+    <img alt="" width="56" height="56" hidden data-trade-artwork />
+    <div class="trade-song">
+      <a target="_blank" rel="noopener noreferrer" data-trade-title></a>
+      <span class="trade-artist" data-trade-artist></span>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { describeTrade, type TradeResponse } from "@/lib/trade";
+
+  document.querySelectorAll<HTMLElement>("[data-trade]").forEach((root) => {
+    const form = root.querySelector<HTMLFormElement>("[data-trade-form]");
+    const input = root.querySelector<HTMLInputElement>("[data-trade-input]");
+    const submit = root.querySelector<HTMLButtonElement>("[data-trade-submit]");
+    const status = root.querySelector<HTMLElement>("[data-trade-status]");
+    const result = root.querySelector<HTMLElement>("[data-trade-result]");
+    const artwork = root.querySelector<HTMLImageElement>(
+      "[data-trade-artwork]",
+    );
+    const title = root.querySelector<HTMLAnchorElement>("[data-trade-title]");
+    const artist = root.querySelector<HTMLElement>("[data-trade-artist]");
+    if (!form || !input || !submit || !status || !result) return;
+    const reducedMotion = matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    function say(text: string, error = false) {
+      if (!status) return;
+      status.textContent = text;
+      status.dataset.error = String(error);
+    }
+
+    function show(trade: TradeResponse) {
+      if (!result || !title || !artist || !artwork) return;
+      title.textContent = trade.track.title;
+      title.href = trade.track.url;
+      artist.textContent = trade.track.artist;
+      artwork.hidden = !trade.track.artwork;
+      if (trade.track.artwork) artwork.src = trade.track.artwork;
+      result.hidden = false;
+      say(describeTrade(trade));
+      if (!reducedMotion) {
+        result.animate(
+          [
+            { opacity: 0, transform: "translateY(4px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 420, easing: "cubic-bezier(0.25, 0.6, 0.3, 1)" },
+        );
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = input.value.trim();
+      if (!url || submit.disabled) return;
+      submit.disabled = true;
+      result.hidden = true;
+      say("Trading…");
+      try {
+        const response = await fetch("/api/trade", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = (await response.json()) as TradeResponse & {
+          error?: string;
+        };
+        if (!response.ok || !data.track) {
+          say(
+            data.error ?? "The trade fell through. Try again in a bit.",
+            true,
+          );
+          return;
+        }
+        input.value = "";
+        show(data);
+      } catch {
+        say("The trade fell through. Try again in a bit.", true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  });
+</script>
+
+<style>
+  .trade {
+    margin-top: var(--section-gap);
+  }
+
+  .trade-lead {
+    margin-top: 0.625rem;
+  }
+
+  .trade-form {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-top: 0.625rem;
+    border-bottom: 1px solid var(--fg-tertiary);
+    transition: border-color var(--theme-fade) ease;
+  }
+
+  .trade-form:focus-within {
+    border-color: var(--accent);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.375rem 0;
+    font: inherit;
+    color: var(--fg);
+    background: none;
+    border: none;
+    outline: none;
+    text-overflow: ellipsis;
+    transition: color var(--theme-fade) ease;
+  }
+
+  input::placeholder {
+    color: var(--fg-tertiary);
+    opacity: 1;
+  }
+
+  button {
+    color: var(--fg);
+  }
+
+  button:disabled {
+    color: var(--fg-tertiary);
+    cursor: default;
+  }
+
+  .trade-status {
+    min-height: 1.3rem;
+    margin-top: 0.625rem;
+    color: var(--fg-secondary);
+    font-size: var(--text-small);
+    text-wrap: pretty;
+    transition: color var(--theme-fade) ease;
+  }
+
+  .trade-status[data-error="true"] {
+    color: var(--fg);
+  }
+
+  .trade-result {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .trade-result[hidden] {
+    display: none;
+  }
+
+  img {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    object-fit: cover;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .trade-song {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .trade-artist {
+    color: var(--fg-tertiary);
+    font-size: var(--text-small);
+  }
+</style>
