@@ -859,6 +859,10 @@ const dropdowns = [
   .dropdown-menu-viewport::after {
     content: "";
     position: absolute;
+    pointer-events: none;
+  }
+
+  .dropdown-menu-viewport::before {
     z-index: 1;
     inset: 0 0 auto;
     height: 2px;
@@ -867,9 +871,14 @@ const dropdowns = [
   }
 
   .dropdown-menu-viewport::after {
-    left: var(--clip-left);
-    right: var(--clip-right);
-    background: var(--fg-tertiary);
+    z-index: 2;
+    inset: 0;
+    border-bottom: 2px solid var(--fg-tertiary);
+    border-radius: 0 0 4px 4px;
+    transform: translateY(calc(-100% + 2px));
+    transition:
+      transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1),
+      border-color var(--theme-fade) ease;
   }
 
   .dropdown[data-open="true"] .dropdown-menu-viewport {
@@ -877,7 +886,8 @@ const dropdowns = [
     clip-path: inset(0);
   }
 
-  .dropdown[data-open="true"] .dropdown-menu {
+  .dropdown[data-open="true"] .dropdown-menu,
+  .dropdown[data-open="true"] .dropdown-menu-viewport::after {
     transform: translateY(0);
   }
 
@@ -994,7 +1004,8 @@ const dropdowns = [
 
   @media (prefers-reduced-motion: reduce) {
     .dropdown-menu,
-    .dropdown-menu-viewport {
+    .dropdown-menu-viewport,
+    .dropdown-menu-viewport::after {
       transition: none;
     }
   }
