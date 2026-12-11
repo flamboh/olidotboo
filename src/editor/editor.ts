@@ -20,7 +20,7 @@ let saving = false;
 let leaving = false;
 let message = "";
 
-const toggle = button("[Edit]", () => void toggleMode());
+const toggle = button("Edit", () => void toggleMode());
 toggle.setAttribute("aria-label", "Edit the text on this page");
 const bar = document.createElement("div");
 const insertRow = document.createElement("div");
@@ -218,7 +218,7 @@ async function enter() {
     characterData: true,
     subtree: true,
   });
-  toggle.textContent = "[Done]";
+  toggle.textContent = "Done";
   toggle.setAttribute("aria-label", "Leave edit mode");
   bar.hidden = false;
   render();
@@ -245,7 +245,7 @@ async function toggleMode() {
   release();
   delete root.dataset.editing;
   sessionStorage.removeItem(modeKey);
-  toggle.textContent = "[Edit]";
+  toggle.textContent = "Edit";
   toggle.setAttribute("aria-label", "Edit the text on this page");
   bar.hidden = true;
   insertRow.hidden = true;

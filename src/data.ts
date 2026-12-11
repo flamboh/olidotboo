@@ -9,7 +9,7 @@ import quackhacksMp4 from "@/assets/design/quackhacks.mp4";
 import quackhacks from "@/assets/design/quackhacks.png";
 import quackhacksWebm from "@/assets/design/quackhacks.webm";
 import t3CodeOg from "@/assets/design/t3-code-og.png";
-import tagium from "@/assets/design/tagium.png";
+import tagium from "@/assets/design/tagium-library.png";
 import theStoningMp4 from "@/assets/design/the-stoning.mp4";
 import theStoning from "@/assets/design/the-stoning.png";
 import theStoningWebm from "@/assets/design/the-stoning.webm";
@@ -102,9 +102,15 @@ export const mentions = {
   },
   tagium: {
     name: site.mentions.tagium,
-    blurb: site.blurbs.tagium,
+    blurb: site.works.tagium.description,
     href: "https://tagium.app/",
     icon: tagiumIcon,
+  },
+  uoregon: {
+    name: site.mentions.uoregon,
+    blurb: site.blurbs.uoregon,
+    href: "https://www.uoregon.edu",
+    icon: oregonIcon,
   },
 } satisfies Record<string, Mention>;
 

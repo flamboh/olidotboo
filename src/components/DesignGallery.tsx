@@ -108,6 +108,7 @@ function seekableSource(video: WorkVideo) {
 }
 
 async function loadSeekableSource(element: HTMLVideoElement, video: WorkVideo) {
+  element.setAttribute("muted", "");
   const url = await seekableSource(video);
   if (!element.getAttribute("src")) element.src = url;
 }
@@ -116,7 +117,9 @@ function autoplayWhenVisible(
   video: HTMLVideoElement | null,
   source: WorkVideo,
 ) {
-  if (!video || prefersReducedMotion()) return;
+  if (!video) return;
+  video.setAttribute("muted", "");
+  if (prefersReducedMotion()) return;
   const markPlaying = () => (video.dataset.playing = "");
   video.addEventListener("playing", markPlaying);
   const observer = new IntersectionObserver(([entry]) => {
@@ -400,6 +403,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         src={work.image.placeholder}
                         alt=""
                         aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
                         width={work.image.width}
                         height={work.image.height}
                         draggable={false}
@@ -443,6 +448,8 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                         width={36}
                         height={36}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
                       />
                       <span
@@ -540,7 +547,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
               {({ current, total }) => `${current} / ${total}`}
             </Lightbox.Counter>
             <Lightbox.Close className="design-lightbox-button">
-              [Close]
+              Close
             </Lightbox.Close>
           </div>
           <Lightbox.Previous

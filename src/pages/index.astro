@@ -89,7 +89,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         </h1>
         <div class="masthead-controls" data-nosnippet>
           <button type="button" data-theme-toggle aria-label="Switch theme">
-            [Dark]
+            Dark
           </button>
         </div>
       </header>
@@ -209,7 +209,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       function syncToggle() {
         if (!toggle) return;
         const next = root.dataset.theme === "dark" ? "Light" : "Dark";
-        toggle.textContent = `[${next}]`;
+        toggle.textContent = next;
         toggle.setAttribute(
           "aria-label",
           `Switch to ${next.toLowerCase()} theme`,
@@ -255,7 +255,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         --heading-font-family: var(--font-chillax);
         --body-font-family: var(--font-allo);
         --text-small: 0.8125rem;
-        --section-gap: 3.25rem;
+        --section-gap: 2.5rem;
         --theme-fade: 0.2s;
       }
 
@@ -293,7 +293,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       main {
         max-width: 600px;
         margin: 0 auto;
-        padding: 4.5rem 1.25rem;
+        padding: 4.5rem 1.25rem 3rem;
       }
 
       main > .masthead,
@@ -301,23 +301,27 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       main > .entries,
       main > .made,
       main > section[aria-labelledby="activity-label"] {
-        animation: page-enter 0.48s cubic-bezier(0.22, 0.8, 0.25, 1) both;
+        animation: page-enter 0.9s cubic-bezier(0.25, 0.6, 0.3, 1) both;
       }
 
       html.fonts-loading main > * {
         animation-play-state: paused;
       }
 
+      main > .intro {
+        animation-delay: 0.1s;
+      }
+
       main > .entries {
-        animation-delay: 0.05s;
+        animation-delay: 0.22s;
       }
 
       main > .made {
-        animation-delay: 0.075s;
+        animation-delay: 0.34s;
       }
 
       main > section[aria-labelledby="activity-label"] {
-        animation-delay: 0.1s;
+        animation-delay: 0.46s;
       }
 
       @keyframes page-enter {
@@ -406,20 +410,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       }
 
       button.mention:hover {
-        text-decoration-color: var(--accent);
-      }
-
-      .copy-email {
-        position: relative;
-        color: var(--fg);
-        text-decoration: underline;
-        text-decoration-color: var(--fg-tertiary);
-        text-underline-offset: 0.3em;
-        transition: var(--theme-fade) ease;
-        transition-property: color, text-decoration-color;
-      }
-
-      .copy-email:hover {
+        color: var(--accent);
         text-decoration-color: var(--accent);
       }
 
@@ -504,14 +495,13 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       }
 
       .role[data-card] {
-        text-decoration: underline dotted;
-        text-decoration-color: color-mix(
-          in srgb,
-          var(--fg-tertiary) 60%,
-          transparent
-        );
-        text-underline-offset: 0.3em;
         cursor: default;
+        transition: color var(--theme-fade) ease;
+      }
+
+      .role[data-card]:hover,
+      .role[data-card]:focus-visible {
+        color: var(--fg);
       }
 
       .roles li + li .role {
