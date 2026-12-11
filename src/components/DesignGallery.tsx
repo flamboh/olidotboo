@@ -8,10 +8,12 @@ import {
 } from "react";
 import { bentoLayout } from "@/lib/bento";
 import "./design-gallery.css";
+import "./entry-icon.css";
 
 export interface GalleryWork {
   id: string;
   title: string;
+  icon: string;
   href: string;
   description: string;
   descriptionLink?: { text: string; href: string };
@@ -431,7 +433,15 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
                       )}
                     </span>
                     <span className="design-tile-label" aria-hidden="true">
-                      {work.title}
+                      <img
+                        className="entry-icon"
+                        src={work.icon}
+                        width={36}
+                        height={36}
+                        alt=""
+                        draggable={false}
+                      />
+                      <span className="design-tile-title">{work.title}</span>
                     </span>
                   </>
                 )}
@@ -446,7 +456,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         <Lightbox.Content
           ref={pinCaptionOnResize}
           className="design-lightbox-content"
-          aria-label="Design work"
+          aria-label="Things I made"
           onPointerDown={(event) => {
             emptyPress.current = isEmptySpace(event)
               ? { x: event.clientX, y: event.clientY }
@@ -465,7 +475,7 @@ export default function DesignGallery({ works }: { works: GalleryWork[] }) {
         >
           <Lightbox.Slides
             className="design-lightbox-slides"
-            aria-label="Design work"
+            aria-label="Things I made"
             aria-roledescription="carousel"
             preload={1}
           >

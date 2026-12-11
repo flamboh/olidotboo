@@ -6,7 +6,7 @@ import GithubGraph from "@/components/GithubGraph.astro";
 import LastfmHeatmap from "@/components/LastfmHeatmap.astro";
 import Mention from "@/components/Mention.astro";
 import TopArtists from "@/components/TopArtists.astro";
-import { email, experience, mentions, projects, socials } from "@/data";
+import { email, experience, mentions, socials } from "@/data";
 import {
   bodyFontCss,
   bodyFontVariables,
@@ -14,11 +14,6 @@ import {
   defaultBodyFont,
   isAstroFont,
 } from "@/lib/body-fonts";
-
-const sections = [
-  { id: "experience", label: "What I do", entries: experience },
-  { id: "projects", label: "Things I made", entries: projects },
-];
 
 const siteUrl = "https://oli.boo/";
 const title = "Oliver Boorstein";
@@ -180,61 +175,50 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         </p>
       </section>
 
-      {
-        sections.map((section) => (
-          <section class="entries" aria-labelledby={`${section.id}-label`}>
-            <h2 class="label" id={`${section.id}-label`}>
-              {section.label}
-            </h2>
-            <div class="rows">
-              {section.entries.map((entry) => {
-                const roles = entry.roles ?? [];
-                const timeline = roles.length > 1;
-                return (
-                  <article>
-                    <h3>
-                      <span class="entry-heading">
-                        <EntryIcon icon={entry.icon} name={entry.title} />
-                        <span class="entry-title">
-                          {entry.href ? (
-                            <a
-                              href={entry.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {entry.title}
-                            </a>
-                          ) : (
-                            entry.title
-                          )}
-                        </span>
-                      </span>
-                      {roles.length === 1 && (
-                        <span class="subtitle">{roles[0].title}</span>
+      <section class="entries" aria-labelledby="experience-label">
+        <h2 class="label" id="experience-label">What I do</h2>
+        <div class="rows">
+          {
+            experience.map((entry) => (
+              <article>
+                <h3>
+                  <span class="entry-heading">
+                    <EntryIcon icon={entry.icon} name={entry.title} />
+                    <span class="entry-title">
+                      {entry.href ? (
+                        <a
+                          href={entry.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {entry.title}
+                        </a>
+                      ) : (
+                        entry.title
                       )}
-                    </h3>
-                    {timeline && (
-                      <ol class="timeline">
-                        {roles.map((role) => (
-                          <li>
-                            <span>{role.title}</span>
-                            {role.period && (
-                              <span class="period">{role.period}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                    {entry.description && (
-                      <p class="description">{entry.description}</p>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        ))
-      }
+                    </span>
+                  </span>
+                  {entry.roles.length === 1 && (
+                    <span class="subtitle">{entry.roles[0].title}</span>
+                  )}
+                </h3>
+                {entry.roles.length > 1 && (
+                  <ol class="timeline">
+                    {entry.roles.map((role) => (
+                      <li>
+                        <span>{role.title}</span>
+                        {role.period && (
+                          <span class="period">{role.period}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </article>
+            ))
+          }
+        </div>
+      </section>
 
       <Design />
 
@@ -387,7 +371,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
       main > .masthead,
       main > .intro,
       main > .entries,
-      main > .design,
+      main > .made,
       main > section[aria-labelledby="activity-label"] {
         animation: page-enter 0.48s cubic-bezier(0.22, 0.8, 0.25, 1) both;
       }
@@ -400,7 +384,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         animation-delay: 0.05s;
       }
 
-      main > .design {
+      main > .made {
         animation-delay: 0.075s;
       }
 
@@ -693,12 +677,6 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         color: var(--fg-tertiary);
       }
 
-      .description {
-        margin-top: 0.25rem;
-        padding-left: 1.75rem;
-        text-wrap: pretty;
-      }
-
       @media (max-width: 640px) {
         main {
           padding-top: 2.5rem;
@@ -710,7 +688,7 @@ const personJsonLd = `<script type="application/ld+json">${JSON.stringify(person
         main > .masthead,
         main > .intro,
         main > .entries,
-        main > .design,
+        main > .made,
         main > section[aria-labelledby="activity-label"] {
           animation: none;
         }

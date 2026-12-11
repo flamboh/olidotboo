@@ -1,6 +1,7 @@
 ---
 import type { ImageMetadata } from "astro";
 import { Image } from "astro:assets";
+import "./entry-icon.css";
 
 interface Props {
   icon?: ImageMetadata;
@@ -34,28 +35,3 @@ const { icon, name } = Astro.props;
     </span>
   )
 }
-
-<style>
-  .entry-icon {
-    display: inline-block;
-    flex-shrink: 0;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 4px;
-    object-fit: cover;
-    box-shadow: 0 0 0 1px var(--border);
-    transition: box-shadow var(--theme-fade) ease;
-  }
-
-  .entry-icon--monogram {
-    display: inline-grid;
-    place-items: center;
-    color: var(--fg-secondary);
-    font-family: var(--heading-font-family);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: normal;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-</style>

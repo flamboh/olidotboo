@@ -2,6 +2,17 @@ import type { ImageMetadata } from "astro";
 import albumListeningClubMp4 from "@/assets/design/album-listening-club.mp4";
 import albumListeningClub from "@/assets/design/album-listening-club.png";
 import albumListeningClubWebm from "@/assets/design/album-listening-club.webm";
+import pleaseGodForbidMp4 from "@/assets/design/please-god-forbid.mp4";
+import pleaseGodForbid from "@/assets/design/please-god-forbid.png";
+import pleaseGodForbidWebm from "@/assets/design/please-god-forbid.webm";
+import quackhacksMp4 from "@/assets/design/quackhacks.mp4";
+import quackhacks from "@/assets/design/quackhacks.png";
+import quackhacksWebm from "@/assets/design/quackhacks.webm";
+import t3CodeOg from "@/assets/design/t3-code-og.png";
+import tagium from "@/assets/design/tagium.png";
+import theStoningMp4 from "@/assets/design/the-stoning.mp4";
+import theStoning from "@/assets/design/the-stoning.png";
+import theStoningWebm from "@/assets/design/the-stoning.webm";
 import albumListeningClubIcon from "@/assets/icons/album-listening-club.png";
 import githubIcon from "@/assets/icons/github.svg";
 import instagramIcon from "@/assets/icons/instagram.svg";
@@ -10,18 +21,8 @@ import pleaseGodForbidIcon from "@/assets/icons/please-god-forbid.png";
 import quackhacksIcon from "@/assets/icons/quackhacks.svg";
 import t3CodeIcon from "@/assets/icons/t3-code.svg";
 import tagiumIcon from "@/assets/icons/tagium.svg";
-import twitterIcon from "@/assets/icons/twitter.svg";
 import theStoningIcon from "@/assets/icons/the-stoning.png";
-import pleaseGodForbidMp4 from "@/assets/design/please-god-forbid.mp4";
-import pleaseGodForbid from "@/assets/design/please-god-forbid.png";
-import pleaseGodForbidWebm from "@/assets/design/please-god-forbid.webm";
-import quackhacksMp4 from "@/assets/design/quackhacks.mp4";
-import quackhacks from "@/assets/design/quackhacks.png";
-import quackhacksWebm from "@/assets/design/quackhacks.webm";
-import t3CodeOg from "@/assets/design/t3-code-og.png";
-import theStoningMp4 from "@/assets/design/the-stoning.mp4";
-import theStoning from "@/assets/design/the-stoning.png";
-import theStoningWebm from "@/assets/design/the-stoning.webm";
+import twitterIcon from "@/assets/icons/twitter.svg";
 
 export const email = "hi@oli.boo";
 
@@ -75,24 +76,23 @@ export interface Entry {
   title: string;
   href?: string;
   icon?: ImageMetadata;
-  roles?: Role[];
-  description?: string;
+  roles: Role[];
 }
 
 export const experience: Entry[] = [
   {
-    title: "Crescent",
+    title: mentions.crescent.name,
     roles: [{ title: "Member of Technical Staff" }],
   },
   {
-    title: "T3 Code",
-    href: "https://github.com/pingdotgg/t3code",
-    icon: t3CodeIcon,
+    title: mentions.t3Code.name,
+    href: mentions.t3Code.href,
+    icon: mentions.t3Code.icon,
     roles: [{ title: "Contributor" }],
   },
   {
     title: "QuackHacks",
-    href: "https://quackhacks.org/",
+    href: "https://quackhacks.org",
     icon: quackhacksIcon,
     roles: [
       { title: "Director of Finance", period: "Now" },
@@ -106,84 +106,66 @@ export const experience: Entry[] = [
   },
 ];
 
-export const projects: Entry[] = [
-  {
-    title: "tagium",
-    href: "https://tagium.app/",
-    icon: tagiumIcon,
-    description: "Save tracks you love and update metadata all in the browser.",
-  },
-  {
-    title: "ATLANTIS",
-    href: "https://atlantis-landing.oliver-boorstein.workers.dev/",
-    description:
-      "Process and explore network telemetry, built under NSF REU support.",
-  },
-  {
-    title: "Album Listening Club",
-    href: "https://uoalbum.club",
-    icon: albumListeningClubIcon,
-    description:
-      "Social music discovery and live events at the University of Oregon.",
-  },
-  {
-    title: "The Stoning",
-    href: "https://thestoning.net",
-    icon: theStoningIcon,
-    description: "Alternative music publication for Album Listening Club.",
-  },
-];
-
-export interface DesignWork {
+export interface Work {
   title: string;
   href: string;
+  icon: ImageMetadata;
   image: ImageMetadata;
   video?: { webm: string; mp4: string };
   description: string;
   descriptionLink?: { text: string; href: string };
 }
 
-export const design: DesignWork[] = [
+export const works: Work[] = [
   {
-    title: "please god forbid",
-    href: "https://pleasegodforbid.com",
+    title: mentions.pleaseGodForbid.name,
+    href: mentions.pleaseGodForbid.href,
+    icon: mentions.pleaseGodForbid.icon,
     image: pleaseGodForbid,
     video: { webm: pleaseGodForbidWebm, mp4: pleaseGodForbidMp4 },
     description:
       "Interactive puzzle concoction, designed and built just for Juno's album rollout.",
-    descriptionLink: {
-      text: "Juno's",
-      href: "https://www.instagram.com/chiefjuno/",
-    },
+    descriptionLink: { text: mentions.juno.name, href: mentions.juno.href },
   },
   {
-    title: "T3 Code Embed Image",
-    href: "https://t3.codes",
-    image: t3CodeOg,
-    description: "A custom Open Graph image contributed to T3 Code.",
+    title: "tagium",
+    href: "https://tagium.app/",
+    icon: tagiumIcon,
+    image: tagium,
+    description: "Save tracks you love and update metadata all in the browser.",
   },
   {
-    title: "Album Listening Club",
-    href: "https://uoalbum.club",
+    title: mentions.albumListeningClub.name,
+    href: mentions.albumListeningClub.href,
+    icon: mentions.albumListeningClub.icon,
     image: albumListeningClub,
     video: { webm: albumListeningClubWebm, mp4: albumListeningClubMp4 },
     description:
       "Homepage for Album Listening Club with a 3D vinyl matching the weekly album.",
   },
   {
+    title: "The Stoning",
+    href: "https://thestoning.net",
+    icon: theStoningIcon,
+    image: theStoning,
+    video: { webm: theStoningWebm, mp4: theStoningMp4 },
+    description:
+      "Bold Constructivist-inspired hero section showing off students' articles at The Stoning.",
+  },
+  {
     title: "QuackHacks",
     href: "https://quackhacks.org",
+    icon: quackhacksIcon,
     image: quackhacks,
     video: { webm: quackhacksWebm, mp4: quackhacksMp4 },
     description:
       "Landing page for QuackHacks with a cute physics duck on the water.",
   },
   {
-    title: "The Stoning",
-    href: "https://thestoning.net",
-    image: theStoning,
-    video: { webm: theStoningWebm, mp4: theStoningMp4 },
-    description:
-      "Bold Constructivist-inspired hero section showing off students' articles at The Stoning.",
+    title: "T3 Code Embed Image",
+    href: "https://t3.codes",
+    icon: t3CodeIcon,
+    image: t3CodeOg,
+    description: "A custom Open Graph image contributed to T3 Code.",
   },
 ];

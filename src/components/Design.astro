@@ -1,10 +1,10 @@
 ---
 import { getImage } from "astro:assets";
 import DesignGallery, { type GalleryWork } from "@/components/DesignGallery";
-import { design } from "@/data";
+import { works as madeWorks } from "@/data";
 
 const works: GalleryWork[] = await Promise.all(
-  design.map(async (work) => {
+  madeWorks.map(async (work) => {
     const image = await getImage({
       src: work.image,
       widths: [480, 760, 1140, 1520],
@@ -15,9 +15,14 @@ const works: GalleryWork[] = await Promise.all(
       format: "webp",
       quality: 50,
     });
+    const icon =
+      work.icon.format === "svg"
+        ? work.icon
+        : await getImage({ src: work.icon, width: 36, height: 36 });
     return {
       id: work.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       title: work.title,
+      icon: icon.src,
       href: work.href,
       description: work.description,
       descriptionLink: work.descriptionLink,
@@ -34,13 +39,13 @@ const works: GalleryWork[] = await Promise.all(
 );
 ---
 
-<section class="design" aria-labelledby="design-label">
-  <h2 class="label" id="design-label">Design</h2>
+<section class="made" aria-labelledby="made-label">
+  <h2 class="label" id="made-label">Things I made</h2>
   <DesignGallery client:visible={{ rootMargin: "400px" }} works={works} />
 </section>
 
 <style>
-  .design {
+  .made {
     margin-top: var(--section-gap);
   }
 </style>
