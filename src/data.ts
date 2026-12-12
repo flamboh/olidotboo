@@ -79,7 +79,7 @@ export const mentions = {
   crescent: {
     name: site.mentions.crescent,
     blurb: site.blurbs.crescent,
-    href: "https://crescent.app",
+    href: "https://crescentcares.com",
     icon: crescentIcon,
   },
   t3Code: {
